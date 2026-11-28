@@ -1,32 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
-  <g stroke="#4a3f5c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-    <!-- 귀 -->
-    <circle cx="58" cy="58" r="18" fill="#ffc48f"/>
-    <circle cx="142" cy="58" r="18" fill="#ffc48f"/>
-    <!-- 몸(머리와 하나인 찹쌀떡 모양) -->
-    <path d="M100 48 C156 48 176 98 170 140 C164 176 136 188 100 188 C64 188 36 176 30 140 C24 98 44 48 100 48 Z" fill="#ffc48f"/>
-  </g>
-  <circle cx="58" cy="58" r="9" fill="#ffb3c6"/>
-  <circle cx="142" cy="58" r="9" fill="#ffb3c6"/>
-  <!-- 얼굴·배 흰 털 -->
-  <path d="M100 86 C136 86 156 116 152 146 C148 172 126 182 100 182 C74 182 52 172 48 146 C44 116 64 86 100 86 Z" fill="#fff6ec"/>
-  <!-- 볼 주머니 (빵빵) -->
-  <circle cx="58" cy="126" r="18" fill="#ffd9e3"/>
-  <circle cx="142" cy="126" r="18" fill="#ffd9e3"/>
-  <!-- 눈 -->
-  <ellipse cx="78" cy="106" rx="7" ry="8.5" fill="#3d3550"/>
-  <ellipse cx="122" cy="106" rx="7" ry="8.5" fill="#3d3550"/>
-  <circle cx="80.5" cy="102.5" r="2.6" fill="#fff"/><circle cx="124.5" cy="102.5" r="2.6" fill="#fff"/>
-  <!-- 코·입 -->
-  <ellipse cx="100" cy="118" rx="5" ry="3.5" fill="#ff8fa3" stroke="#4a3f5c" stroke-width="2"/>
-  <path d="M93 125 q3.5 4 7 0 q3.5 4 7 0" stroke="#4a3f5c" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <!-- 동전 -->
-  <circle cx="100" cy="158" r="22" fill="#ffd166" stroke="#4a3f5c" stroke-width="4"/>
-  <circle cx="100" cy="158" r="14" fill="none" stroke="#f0b429" stroke-width="3"/>
-  <path d="M100 149 l2.6 5.4 l5.9 .8 l-4.3 4.1 l1 5.9 l-5.2 -2.8 l-5.2 2.8 l1 -5.9 l-4.3 -4.1 l5.9 -.8z" fill="#f0b429"/>
-  <!-- 앞발 -->
-  <ellipse cx="80" cy="152" rx="8" ry="6" fill="#ffc48f" stroke="#4a3f5c" stroke-width="3"/>
-  <ellipse cx="120" cy="152" rx="8" ry="6" fill="#ffc48f" stroke="#4a3f5c" stroke-width="3"/>
-  <!-- 반짝 -->
-  <path d="M164 30 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z" fill="#ffd166"/>
+<ellipse cx="100" cy="186" rx="48" ry="7" fill="#3b3442" opacity="0.08"/>
+<circle cx="60" cy="48" r="14" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="50" r="7" fill="#ffb3c6"/><circle cx="140" cy="48" r="14" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="140" cy="50" r="7" fill="#ffb3c6"/>
+<path d="M64 174 C58 148 70 128 100 126 C130 128 142 148 136 174 Q100 186 64 174 Z" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="100" cy="158" rx="22" ry="15" fill="#fff6ec"/><ellipse cx="82" cy="179" rx="13" ry="7.5" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="118" cy="179" rx="13" ry="7.5" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="80" cy="152" rx="9" ry="12" transform="rotate(-60 80 152)" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="120" cy="152" rx="9" ry="12" transform="rotate(60 120 152)" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="100" cy="86" rx="60" ry="47" fill="#ffc994" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="100" cy="133" rx="26" ry="5" fill="#ffc994"/>
+<defs><clipPath id="hc"><ellipse cx="100" cy="86" rx="58.4" ry="45.4"/></clipPath></defs><g clip-path="url(#hc)"><path d="M48 100 q4 30 52 30 q48 0 52 -30 q-20 12 -52 10 q-32 2 -52 -10z" fill="#fff6ec"/></g>
+<ellipse cx="100" cy="102" rx="3.4" ry="2.8" fill="#ff8fa3"/>
+<ellipse cx="79" cy="94" rx="5.4" ry="6.8" fill="#2a2430"/><ellipse cx="121" cy="94" rx="5.4" ry="6.8" fill="#2a2430"/><circle cx="80.8" cy="91.4" r="2.2" fill="#fff"/><circle cx="122.8" cy="91.4" r="2.2" fill="#fff"/><circle cx="77.4" cy="96.8" r="1" fill="#fff"/><circle cx="119.4" cy="96.8" r="1" fill="#fff"/><ellipse cx="64" cy="104" rx="9" ry="5.4" fill="#ffb2c2" opacity="0.85"/><path d="M59 106 l3 -5 M63 106 l3 -5 M67 106 l3 -5" stroke="#ff8aa5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="136" cy="104" rx="9" ry="5.4" fill="#ffb2c2" opacity="0.85"/><path d="M131 106 l3 -5 M135 106 l3 -5 M139 106 l3 -5" stroke="#ff8aa5" stroke-width="1.6" stroke-linecap="round"/><path d="M92 104 q4 5 8 0 q4 5 8 0" stroke="#2a2430" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+<circle cx="100" cy="152" r="16" fill="#ffd166" stroke="#3b3442" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><text x="100" y="159" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#c98a1a">₩</text>
+<path d="M160 45 Q160 52 167 52 Q160 52 160 59 Q160 52 153 52 Q160 52 160 45 Z" fill="#ffd166"/>
 </svg>
