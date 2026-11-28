@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <g stroke="#4a3f5c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 꼬리 -->
+    <path d="M140 172 q36 -4 30 -40" fill="none" stroke-width="12"/>
+    <path d="M140 172 q36 -4 30 -40" fill="none" stroke="#ffd59e" stroke-width="5"/>
+    <!-- 몸 -->
+    <ellipse cx="100" cy="162" rx="44" ry="28" fill="#ffd59e"/>
+    <!-- 귀 -->
+    <path d="M52 82 L58 32 L92 60 Z" fill="#ffd59e"/>
+    <path d="M148 82 L142 32 L108 60 Z" fill="#ffd59e"/>
+    <!-- 머리 -->
+    <ellipse cx="100" cy="108" rx="60" ry="50" fill="#ffd59e"/>
+    <!-- 버블티 -->
+    <path d="M118 128 h32 l-5 44 h-22 z" fill="#fff3e3"/>
+    <path d="M139 128 l8 -26" fill="none"/>
+  </g>
+  <!-- 귀 안쪽 -->
+  <path d="M60 72 L63 44 L82 60 Z" fill="#ffb3c6"/>
+  <path d="M140 72 L137 44 L118 60 Z" fill="#ffb3c6"/>
+  <!-- 이마 줄무늬 -->
+  <path d="M100 62 v12 M88 64 l2 9 M112 64 l-2 9" stroke="#f0a35e" stroke-width="4" stroke-linecap="round"/>
+  <!-- 웃는 눈 -->
+  <path d="M70 108 q8 -9 16 0 M114 108 q8 -9 16 0" stroke="#3d3550" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <!-- 입 ω -->
+  <path d="M92 122 q4 6 8 0 q4 6 8 0" stroke="#4a3f5c" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M97 116 h6 l-3 3z" fill="#ff8fa3" stroke="#4a3f5c" stroke-width="2" stroke-linejoin="round"/>
+  <!-- 수염 -->
+  <path d="M44 114 h16 M46 124 l14 -3 M156 114 h-16" stroke="#4a3f5c" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- 볼 -->
+  <ellipse cx="66" cy="124" rx="10" ry="6" fill="#ff9eb5" opacity="0.65"/>
+  <ellipse cx="134" cy="124" rx="10" ry="6" fill="#ff9eb5" opacity="0.65"/>
+  <!-- 버블티 내용 -->
+  <path d="M121 140 h26 l-3 30 h-20 z" fill="#d9a77c"/>
+  <circle cx="128" cy="163" r="3.5" fill="#4a3f5c"/><circle cx="137" cy="166" r="3.5" fill="#4a3f5c"/><circle cx="141" cy="158" r="3.5" fill="#4a3f5c"/>
+  <!-- 앞발 -->
+  <ellipse cx="120" cy="150" rx="9" ry="7" fill="#ffd59e" stroke="#4a3f5c" stroke-width="3.5"/>
+</svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <g stroke="#4a3f5c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 제트팩 불꽃 -->
+    <path d="M52 166 q-8 18 0 30 q8 -12 0 -30z" fill="#ffb74d"/>
+    <path d="M148 166 q-8 18 0 30 q8 -12 0 -30z" fill="#ffb74d"/>
+    <!-- 제트팩 -->
+    <rect x="38" y="112" width="28" height="56" rx="12" fill="#ff8a80"/>
+    <rect x="134" y="112" width="28" height="56" rx="12" fill="#ff8a80"/>
+    <!-- 귀 -->
+    <ellipse cx="76" cy="42" rx="15" ry="36" fill="#fffaf3" transform="rotate(-12 76 42)"/>
+    <ellipse cx="124" cy="42" rx="15" ry="36" fill="#fffaf3" transform="rotate(12 124 42)"/>
+    <!-- 몸 -->
+    <ellipse cx="100" cy="158" rx="42" ry="30" fill="#fffaf3"/>
+    <!-- 머리 -->
+    <ellipse cx="100" cy="112" rx="56" ry="50" fill="#fffaf3"/>
+  </g>
+  <!-- 귀 안쪽 -->
+  <ellipse cx="76" cy="44" rx="7" ry="24" fill="#ffc4d6" transform="rotate(-12 76 44)"/>
+  <ellipse cx="124" cy="44" rx="7" ry="24" fill="#ffc4d6" transform="rotate(12 124 44)"/>
+  <!-- 고글 -->
+  <rect x="62" y="70" width="76" height="14" rx="7" fill="#ffcf5c" stroke="#4a3f5c" stroke-width="3"/>
+  <!-- 눈썹 (의지) -->
+  <path d="M70 96 l16 5 M130 96 l-16 5" stroke="#4a3f5c" stroke-width="4" stroke-linecap="round"/>
+  <!-- 눈 -->
+  <ellipse cx="80" cy="113" rx="7" ry="9" fill="#3d3550"/>
+  <ellipse cx="120" cy="113" rx="7" ry="9" fill="#3d3550"/>
+  <circle cx="82.5" cy="109.5" r="2.6" fill="#fff"/>
+  <circle cx="122.5" cy="109.5" r="2.6" fill="#fff"/>
+  <!-- 볼 -->
+  <ellipse cx="66" cy="128" rx="10" ry="6" fill="#ff9eb5" opacity="0.65"/>
+  <ellipse cx="134" cy="128" rx="10" ry="6" fill="#ff9eb5" opacity="0.65"/>
+  <!-- 입 -->
+  <path d="M92 127 q8 10 16 0z" fill="#ff7a8a" stroke="#4a3f5c" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 속도선 -->
+  <path d="M18 70 h18 M10 88 h22 M18 106 h14" stroke="#ffb74d" stroke-width="4" stroke-linecap="round"/>
+</svg>

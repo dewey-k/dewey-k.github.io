@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <g stroke="#4a3f5c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 귀깃 -->
+    <path d="M50 62 L56 30 L80 50 Z" fill="#b9a6f5"/>
+    <path d="M150 62 L144 30 L120 50 Z" fill="#b9a6f5"/>
+    <!-- 몸 -->
+    <path d="M100 42 C150 42 164 92 160 128 C156 170 130 190 100 190 C70 190 44 170 40 128 C36 92 50 42 100 42 Z" fill="#c9b8ff"/>
+    <!-- 날개 -->
+    <path d="M44 120 q-12 30 12 50 q4 -26 -12 -50z" fill="#b9a6f5"/>
+    <path d="M156 120 q12 30 -12 50 q-4 -26 12 -50z" fill="#b9a6f5"/>
+    <!-- 책 -->
+    <path d="M66 156 h68 v26 h-68 z" fill="#ff8a80"/>
+    <path d="M100 156 v26" fill="none"/>
+  </g>
+  <!-- 배 -->
+  <ellipse cx="100" cy="140" rx="34" ry="24" fill="#efe9ff"/>
+  <path d="M86 132 l5 5 l5 -5 M104 132 l5 5 l5 -5 M95 144 l5 5 l5 -5" stroke="#b9a6f5" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 학사모 -->
+  <path d="M100 18 L148 34 L100 50 L52 34 Z" fill="#4a3f5c" stroke="#4a3f5c" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="74" y="38" width="52" height="14" rx="3" fill="#4a3f5c"/>
+  <path d="M148 34 v22" stroke="#ffd166" stroke-width="3"/>
+  <circle cx="148" cy="58" r="4.5" fill="#ffd166"/>
+  <!-- 큰 눈 + 안경 -->
+  <circle cx="78" cy="96" r="20" fill="#fff" stroke="#4a3f5c" stroke-width="4"/>
+  <circle cx="122" cy="96" r="20" fill="#fff" stroke="#4a3f5c" stroke-width="4"/>
+  <path d="M98 96 h4" stroke="#4a3f5c" stroke-width="4"/>
+  <circle cx="80" cy="98" r="9" fill="#3d3550"/><circle cx="120" cy="98" r="9" fill="#3d3550"/>
+  <circle cx="83" cy="94" r="3" fill="#fff"/><circle cx="123" cy="94" r="3" fill="#fff"/>
+  <!-- 부리 -->
+  <path d="M94 116 L100 126 L106 116 Z" fill="#ffb74d" stroke="#4a3f5c" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 볼 -->
+  <ellipse cx="56" cy="118" rx="8" ry="5" fill="#ff9eb5" opacity="0.65"/>
+  <ellipse cx="144" cy="118" rx="8" ry="5" fill="#ff9eb5" opacity="0.65"/>
+  <!-- 반짝 -->
+  <path d="M168 84 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3z" fill="#ffd166"/>
+</svg>

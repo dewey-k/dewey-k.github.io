@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- 하트 -->
+  <path d="M100 38 C100 26 84 20 78 32 C72 20 56 26 56 38 C56 52 78 62 78 62 C78 62 100 52 100 38Z" fill="#ff7aa2" stroke="#4a3f5c" stroke-width="3.5" stroke-linejoin="round" transform="translate(42 -8) rotate(12 78 40)"/>
+  <path d="M40 60 c0 -5 -7 -8 -10 -3 c-3 -5 -10 -2 -10 3 c0 6 10 10 10 10 s10 -4 10 -10z" fill="#ffb3c6"/>
+  <g stroke="#4a3f5c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 발 -->
+    <ellipse cx="82" cy="186" rx="14" ry="7" fill="#ffb74d"/>
+    <ellipse cx="118" cy="186" rx="14" ry="7" fill="#ffb74d"/>
+    <!-- 날개 -->
+    <path d="M46 116 q-22 24 -8 48 q14 -14 14 -40z" fill="#5b6b9e"/>
+    <path d="M154 116 q22 24 8 48 q-14 -14 -14 -40z" fill="#5b6b9e"/>
+    <!-- 몸 -->
+    <path d="M100 52 C150 52 162 98 158 134 C154 168 130 184 100 184 C70 184 46 168 42 134 C38 98 50 52 100 52 Z" fill="#5b6b9e"/>
+  </g>
+  <!-- 얼굴·배 -->
+  <path d="M100 84 C112 72 140 78 140 102 C140 128 130 176 100 176 C70 176 60 128 60 102 C60 78 88 72 100 84 Z" fill="#fffaf3"/>
+  <!-- 눈 -->
+  <ellipse cx="84" cy="106" rx="7" ry="8.5" fill="#3d3550"/>
+  <ellipse cx="116" cy="106" rx="7" ry="8.5" fill="#3d3550"/>
+  <circle cx="86.5" cy="102.5" r="2.6" fill="#fff"/><circle cx="118.5" cy="102.5" r="2.6" fill="#fff"/>
+  <!-- 부리 -->
+  <path d="M92 118 q8 -6 16 0 q-8 8 -16 0z" fill="#ffb74d" stroke="#4a3f5c" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 볼 (부끄) -->
+  <ellipse cx="72" cy="122" rx="10" ry="6" fill="#ff7aa2" opacity="0.55"/>
+  <ellipse cx="128" cy="122" rx="10" ry="6" fill="#ff7aa2" opacity="0.55"/>
+  <path d="M66 120 l4 -4 M72 121 l4 -4 M122 121 l4 -4 M128 120 l4 -4" stroke="#ff5c8a" stroke-width="2" stroke-linecap="round"/>
+</svg>
