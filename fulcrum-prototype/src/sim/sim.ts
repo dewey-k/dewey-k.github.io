@@ -7,7 +7,7 @@
 // anything whose centre passes the rim falls off ("overboard").
 
 import { Rng } from './rng';
-import { CARDS, CARD_BY_ID, CardDef } from './rules';
+import { CARDS, CARD_BY_ID, CardDef, MEND_CARD } from './rules';
 
 export const FIXED_DT = 1 / 60;
 export const MAX_ENEMIES = 2400;
@@ -28,9 +28,9 @@ export interface KindDef {
 
 // 0 light, 1 medium, 2 heavy, 3 boss
 export const KINDS: KindDef[] = [
-  { mass: 1, radius: 6, speed: 64, hp: 3, xp: 1, dmg: 6 },
-  { mass: 3, radius: 9, speed: 52, hp: 9, xp: 3, dmg: 10 },
-  { mass: 10, radius: 15, speed: 36, hp: 40, xp: 8, dmg: 18 },
+  { mass: 1, radius: 6, speed: 64, hp: 3, xp: 1, dmg: 12 },
+  { mass: 3, radius: 9, speed: 52, hp: 9, xp: 3, dmg: 20 },
+  { mass: 10, radius: 15, speed: 36, hp: 40, xp: 8, dmg: 36 },
   { mass: 140, radius: 42, speed: 30, hp: 1400, xp: 120, dmg: 30 },
 ];
 
@@ -67,10 +67,10 @@ export class Sim {
   tiltResponse = 2.2; // how fast tilt follows its target (1/s)
   tiltGain = 1.7;
   ballast = 70; // virtual mass at the pivot that resists tilting
-  gravity = 430; // px/s² of slide acceleration at tilt = 1
+  gravity = 900; // px/s² of slide acceleration at tilt = 1 (slide must beat chase speed)
   enemyMassMul = 1;
   xpMul = 1;
-  overboardXpMul = 1;
+  overboardXpMul = 0.7;
 
   // ---- plate ----
   tiltX = 0;
@@ -131,6 +131,8 @@ export class Sim {
   readonly seed: number;
   /** stress mode: keep this many enemies alive, player cannot die */
   stressCount = 0;
+  /** debug: player takes no damage and is caught at the rim (?god=1) */
+  invincible = false;
   aliveCap = 1400;
   spawnAcc = 0;
 
@@ -144,6 +146,7 @@ export class Sim {
   ealive = new Uint8Array(MAX_ENEMIES);
   eflash = new Float32Array(MAX_ENEMIES);
   enemyCount = 0;
+  bossIdx = -1;
   private freeE: number[] = [];
 
   // ---- bolts ----
@@ -176,6 +179,7 @@ export class Sim {
   playerHit = false;
   dashed = false;
   private burstWindow: number[] = [];
+  private burstHead = 0;
 
   constructor(seed = Date.now() >>> 0) {
     this.seed = seed;
@@ -213,6 +217,8 @@ export class Sim {
       out.push(pool[idx]);
       pool.splice(idx, 1);
     }
+    // every card maxed out: offer a repeatable heal so the run never soft-locks
+    if (!out.length) out.push(MEND_CARD);
     return out;
   }
 
@@ -247,6 +253,7 @@ export class Sim {
       case 'dash': this.dashCdMax *= 0.7; break;
       case 'magnet': this.pickup *= 1.6; break;
       case 'vital': this.maxHp += 30; this.hp = this.maxHp; break;
+      case 'mend': this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3); break;
     }
   }
 
@@ -316,8 +323,16 @@ export class Sim {
       const pHeavy = Math.min(0.18, Math.max(0, (t - 140) / 320));
       const r = this.rng.next();
       const kind = r < pHeavy ? 2 : r < pHeavy + pMed ? 1 : 0;
-      // spawn in small packs so herding has something to grab
-      this.spawnEnemy(kind);
+      // light enemies arrive in small packs so herding has something to grab
+      const pack = kind === 0 ? 1 + this.rng.int(3) : 1;
+      const first = this.spawnEnemy(kind);
+      if (first >= 0 && pack > 1) {
+        const base = Math.atan2(this.ey[first], this.ex[first]);
+        for (let p = 1; p < pack && this.enemyCount < this.aliveCap; p++) {
+          this.spawnEnemy(kind, base + this.rng.range(-0.08, 0.08));
+        }
+        this.spawnAcc -= pack - 1; // a pack counts against the spawn budget
+      }
     }
     if (!this.bossSpawned && t >= BOSS_TIME) {
       this.bossSpawned = true;
@@ -328,8 +343,18 @@ export class Sim {
   spawnEnemy(kind: number, angle?: number): number {
     const i = this.freeE.pop();
     if (i === undefined) return -1;
-    const a = angle ?? this.rng.next() * Math.PI * 2;
-    const r = this.R - KINDS[kind].radius - 4;
+    let a = angle;
+    if (a === undefined) {
+      // the more the plate leans, the more the horde climbs on from the high side —
+      // this breaks the "pinned horde" stalemate where a pile parks on the low rim
+      const tn = this.tiltMag / this.maxTilt;
+      a =
+        kind !== 3 && this.rng.next() < tn
+          ? Math.atan2(-this.tiltY, -this.tiltX) + (this.rng.next() * 2 - 1) * ((70 * Math.PI) / 180)
+          : this.rng.next() * Math.PI * 2;
+    }
+    // spawn a little inside the rim so fresh spawns can't fall off for free
+    const r = 0.85 * this.R - KINDS[kind].radius;
     this.ex[i] = Math.cos(a) * r;
     this.ey[i] = Math.sin(a) * r;
     this.evx[i] = 0;
@@ -339,19 +364,21 @@ export class Sim {
     this.ealive[i] = 1;
     this.eflash[i] = 0;
     this.enemyCount++;
+    if (kind === 3) this.bossIdx = i;
     return i;
   }
 
   private killEnemy(i: number, overboard: boolean) {
     this.ealive[i] = 0;
     this.enemyCount--;
+    if (i === this.bossIdx) this.bossIdx = -1;
     this.freeE.push(i);
     const k = this.ekind[i];
     if (overboard) {
       this.stats.overboard++;
       this.enemyFalls++;
       this.burstWindow.push(this.time);
-      this.falls.push({ x: this.ex[i], y: this.ey[i], vx: this.evx[i], vy: this.evy[i], kind: k });
+      if (this.falls.length < 600) this.falls.push({ x: this.ex[i], y: this.ey[i], vx: this.evx[i], vy: this.evy[i], kind: k });
       const gain = KINDS[k].xp * this.xpMul * this.overboardXpMul;
       this.stats.xpFromOverboard += gain;
       this.addXp(gain);
@@ -382,7 +409,7 @@ export class Sim {
     while (this.xp >= this.xpNeed) {
       this.xp -= this.xpNeed;
       this.level++;
-      this.xpNeed = Math.floor(8 + this.level * 5 + this.level ** 1.6);
+      this.xpNeed = Math.floor(8 + this.level * 5 + this.level ** 2);
       if (this.pendingChoices) this.levelQueue++;
       else this.pendingChoices = this.rollChoices();
     }
@@ -455,7 +482,7 @@ export class Sim {
         this.py *= maxD / d;
       }
       if (this.ledgeTime >= this.ledgeGrace) {
-        if (this.stressCount) {
+        if (this.stressCount || this.invincible) {
           this.px = 0;
           this.py = 0;
           this.ledgeTime = 0;
@@ -488,15 +515,6 @@ export class Sim {
       this.next[i] = this.head[h];
       this.head[h] = i;
     }
-  }
-
-  private cellOf(x: number, y: number): [number, number] {
-    const w = this.gridW;
-    let gx = Math.floor((x + this.gridOff) / this.cell);
-    let gy = Math.floor((y + this.gridOff) / this.cell);
-    gx = gx < 0 ? 0 : gx >= w ? w - 1 : gx;
-    gy = gy < 0 ? 0 : gy >= w ? w - 1 : gy;
-    return [gx, gy];
   }
 
   private updateEnemies(dt: number) {
@@ -542,19 +560,25 @@ export class Sim {
       dx /= dist;
       dy /= dist;
 
-      // separation (spatial hash, 3x3 cells)
+      // separation (spatial hash). Each cell is capped on its own so a dense
+      // neighbourhood can't starve the far side and push the crowd one way.
       let sx = 0;
       let sy = 0;
-      const [cx, cy] = this.cellOf(x, y);
-      let checks = 0;
-      for (let oy = -1; oy <= 1; oy++) {
+      const isBoss = this.ekind[i] === 3;
+      const span = isBoss ? 2 : 1; // the boss is wider than one cell
+      let cx = Math.floor((x + this.gridOff) / this.cell);
+      let cy = Math.floor((y + this.gridOff) / this.cell);
+      cx = cx < 0 ? 0 : cx >= w ? w - 1 : cx;
+      cy = cy < 0 ? 0 : cy >= w ? w - 1 : cy;
+      for (let oy = -span; oy <= span; oy++) {
         const yy = cy + oy;
         if (yy < 0 || yy >= w) continue;
-        for (let ox = -1; ox <= 1; ox++) {
+        for (let ox = -span; ox <= span; ox++) {
           const xx = cx + ox;
           if (xx < 0 || xx >= w) continue;
           let j = this.head[yy * w + xx];
-          while (j !== -1 && checks < 24) {
+          let checks = 0;
+          while (j !== -1 && checks < 10) {
             if (j !== i) {
               const ddx = x - this.ex[j];
               const ddy = y - this.ey[j];
@@ -570,6 +594,19 @@ export class Sim {
             }
             j = this.next[j];
           }
+        }
+      }
+      // small enemies may sit two cells from the boss centre: test it directly
+      const b = this.bossIdx;
+      if (!isBoss && b >= 0) {
+        const ddx = x - this.ex[b];
+        const ddy = y - this.ey[b];
+        const rr = kd.radius + KINDS[3].radius;
+        const d2 = ddx * ddx + ddy * ddy;
+        if (d2 < rr * rr && d2 > 0.0001) {
+          const d = Math.sqrt(d2);
+          sx += (ddx / d) * ((rr - d) / rr) * 2;
+          sy += (ddy / d) * ((rr - d) / rr) * 2;
         }
       }
 
@@ -608,7 +645,7 @@ export class Sim {
       }
     }
 
-    if (contactDmg > 0 && this.iframes <= 0 && !this.stressCount) {
+    if (contactDmg > 0 && this.iframes <= 0 && !this.stressCount && !this.invincible) {
       this.hp -= contactDmg;
       this.iframes = 0.6;
       this.playerHit = true;
@@ -677,9 +714,19 @@ export class Sim {
       }
       const x = (this.bx[b] += this.bvx[b] * dt);
       const y = (this.by[b] += this.bvy[b] * dt);
-      const [cx, cy] = this.cellOf(x, y);
+      let cx = Math.floor((x + this.gridOff) / this.cell);
+      let cy = Math.floor((y + this.gridOff) / this.cell);
+      cx = cx < 0 ? 0 : cx >= w ? w - 1 : cx;
+      cy = cy < 0 ? 0 : cy >= w ? w - 1 : cy;
       let hit = -1;
-      outer: for (let oy = -1; oy <= 1; oy++) {
+      const bi = this.bossIdx;
+      if (bi >= 0) {
+        const r = KINDS[3].radius + 4;
+        const dx = this.ex[bi] - x;
+        const dy = this.ey[bi] - y;
+        if (dx * dx + dy * dy < r * r) hit = bi;
+      }
+      if (hit < 0) outer: for (let oy = -1; oy <= 1; oy++) {
         const yy = cy + oy;
         if (yy < 0 || yy >= w) continue;
         for (let ox = -1; ox <= 1; ox++) {
@@ -746,8 +793,14 @@ export class Sim {
 
   private updateBurst() {
     const t = this.time;
-    while (this.burstWindow.length && this.burstWindow[0] < t - 1) this.burstWindow.shift();
-    if (this.burstWindow.length > this.stats.maxBurst) this.stats.maxBurst = this.burstWindow.length;
+    const w = this.burstWindow;
+    while (this.burstHead < w.length && w[this.burstHead] < t - 1) this.burstHead++;
+    if (this.burstHead > 512) {
+      w.splice(0, this.burstHead);
+      this.burstHead = 0;
+    }
+    const n = w.length - this.burstHead;
+    if (n > this.stats.maxBurst) this.stats.maxBurst = n;
   }
 
   /** Renderer helper: take and clear this frame's discrete events. */

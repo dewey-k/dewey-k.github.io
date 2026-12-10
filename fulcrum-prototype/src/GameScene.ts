@@ -25,6 +25,7 @@ const MAX_TRAIL = 6;
 interface Params {
   seed?: number;
   stress?: number;
+  god?: boolean;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -72,6 +73,7 @@ export class GameScene extends Phaser.Scene {
     const q = new URLSearchParams(location.search);
     this.params = {
       seed: q.has('seed') ? Number(q.get('seed')) >>> 0 : undefined,
+      god: q.has('god'),
       stress: q.has('stress') ? Math.min(MAX_ENEMIES, Number(q.get('stress')) || 1500) : undefined,
     };
   }
@@ -227,6 +229,7 @@ export class GameScene extends Phaser.Scene {
   private newSim() {
     const seed = this.params.seed ?? (Math.random() * 2 ** 32) >>> 0;
     this.sim = new Sim(seed);
+    this.sim.invincible = !!this.params.god;
     if (this.params.stress) {
       this.sim.stressCount = this.params.stress;
       this.sim.aliveCap = MAX_ENEMIES;
@@ -450,10 +453,6 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.45).fillCircle(ux * (18 + 50 * tn), uy * (18 + 50 * tn) + 16, R + 6);
     g.fillStyle(COL.plateSide).fillCircle(ux * (6 + 18 * tn), uy * (6 + 18 * tn) + 10, R);
     g.fillStyle(COL.plateTop).fillCircle(0, 0, R);
-    // the high side catches light, the low side darkens
-    g.fillStyle(0xffffff, 0.035 * tn).fillCircle(-ux * R * 0.35, -uy * R * 0.35, R * 0.7);
-    g.fillStyle(0x000000, 0.18 * tn).fillCircle(ux * R * 0.45, uy * R * 0.45, R * 0.6);
-    // re-clip by redrawing the rim area: simplest is to stroke rings on top
     for (let r = 60; r < R; r += 60) g.lineStyle(1.5, COL.ring, 0.9).strokeCircle(0, 0, r);
     for (let i = 0; i < 12; i++) {
       const a = (Math.PI / 6) * i;

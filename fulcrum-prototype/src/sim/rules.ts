@@ -30,4 +30,7 @@ export const CARDS: CardDef[] = [
   { id: 'vital', name: 'BALLAST HEART', desc: '최대 체력 +30, 체력 전부 회복.', kind: 'gear', max: 3 },
 ];
 
-export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+// Offered only once every other card is maxed out (prevents a late-run soft-lock).
+export const MEND_CARD: CardDef = { id: 'mend', name: 'HOTFIX: MEND', desc: '체력 30% 회복. (모든 카드를 최대로 모았을 때만 등장)', kind: 'gear', max: 9999 };
+
+export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries([...CARDS, MEND_CARD].map((c) => [c.id, c]));

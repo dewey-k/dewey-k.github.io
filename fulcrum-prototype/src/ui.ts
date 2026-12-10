@@ -133,8 +133,12 @@ export class UI {
       </div>`;
     const row = el('div', 'row');
     const start = el('button', 'btn primary', '시작하기<span class="k">ENTER</span>');
-    const exp = el('button', 'btn ghost', '테스트 기록 내보내기');
-    exp.addEventListener('click', exportJson);
+    const exp = el('button', 'btn ghost', '테스트 기록 복사');
+    exp.addEventListener('click', async () => {
+      const r = await exportJson();
+      exp.textContent = r === 'copied' ? '복사됨 — 메신저에 붙여넣어 보내 주세요' : r === 'downloaded' ? '파일로 저장했습니다' : '복사하지 못했습니다';
+      setTimeout(() => (exp.textContent = '테스트 기록 복사'), 2600);
+    });
     row.append(start, exp);
     p.append(row, el('div', 'meta-line', `이번 세션 ${sum.runs}판 · 이 기기 누적 ${totalRuns()}판 · 10분 생존 시 승리`));
     this.titleOv.append(p);

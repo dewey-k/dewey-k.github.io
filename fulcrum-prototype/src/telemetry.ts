@@ -77,15 +77,23 @@ export function totalRuns(): number {
   return store.runs.length;
 }
 
-export function exportJson() {
-  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...store }, null, 2)], {
-    type: 'application/json',
-  });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `fulcrum-playtest-${sessionId}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+/** Copies the log to the clipboard (works inside sandboxed hosts); falls back to a file download. */
+export async function exportJson(): Promise<'copied' | 'downloaded' | 'failed'> {
+  const text = JSON.stringify({ exportedAt: new Date().toISOString(), ...store }, null, 2);
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'copied';
+  } catch {
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = `fulcrum-playtest-${sessionId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return 'downloaded';
+    } catch {
+      return 'failed';
+    }
+  }
 }

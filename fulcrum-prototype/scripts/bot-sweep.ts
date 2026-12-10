@@ -1,8 +1,8 @@
 // FULCRUM bot sweep — headless QA/balance harness.
 //
 //   npx tsx scripts/bot-sweep.ts [--seeds 20] [--tmax 600] [--jobs 4]
-//                                [--policies idle,kite,...] [--config baseline|<name in CONFIGS>]
-//                                [--set gravity=900,baseFriction=6] [--kind 0.speed=60]
+//                                [--policies idle,kite,...] [--name label]
+//                                [--react 8] [--set gravity=900,baseFriction=6] [--kind 0.speed=60] [--spawnR 0.85] [--spawnUphill 1]
 //
 // Runs N seeds x movement policies with deterministic (seeded-random) card
 // picks and prints median/p25/p75 survival, overboards, kills, XP share from
@@ -27,6 +27,35 @@ export interface Config {
   sim?: Record<string, number>;
   /** per-kind overrides of the KINDS table, e.g. {0: {speed: 60}} */
   kinds?: Record<number, Partial<KindDef>>;
+  /** behaviour changes that need code (emulated here by subclassing Sim) */
+  mods?: {
+    /** spawn radius as a fraction of R (src currently spawns at R - radius - 4, i.e. ~0.97R) */
+    spawnR?: number;
+    /** 0..1: with probability spawnUphill * (tilt/maxTilt), spawn within +-70 deg of the UPHILL rim */
+    spawnUphill?: number;
+  };
+}
+
+/** Sim with harness-only behaviour mods (prototypes of recommended src changes). */
+class SimX extends Sim {
+  spawnR = 0;
+  spawnUphill = 0;
+  spawnEnemy(kind: number, angle?: number): number {
+    if (angle === undefined && this.spawnUphill > 0 && kind !== 3) {
+      const tn = this.tiltMag / this.maxTilt;
+      if (this.rng.next() < this.spawnUphill * tn) {
+        angle = Math.atan2(-this.tiltY, -this.tiltX) + (this.rng.next() * 2 - 1) * (70 * Math.PI / 180);
+      }
+    }
+    const i = super.spawnEnemy(kind, angle);
+    if (i >= 0 && this.spawnR > 0) {
+      const r = Math.hypot(this.ex[i], this.ey[i]) || 1;
+      const want = this.spawnR * this.R - KINDS[kind].radius;
+      this.ex[i] *= want / r;
+      this.ey[i] *= want / r;
+    }
+    return i;
+  }
 }
 
 export const BASELINE: Config = { name: 'baseline' };
@@ -136,7 +165,9 @@ function panicDash(s: Sim, sc: Scan): Input | null {
 
 /** Repulsion-weighted steering: go toward (tx,ty) direction but sidestep bodies. */
 function steer(tx: number, ty: number, sc: Scan, repW = 40): Input {
-  const [ax, ay] = norm(tx, ty);
+  let [ax, ay] = norm(tx, ty);
+  // same nearest-enemy sidestep parkPivot uses, so every mover dodges equally well
+  if (sc.nearD < 60) { ax -= sc.nearX * 1.5; ay -= sc.nearY * 1.5; }
   const [mx, my] = norm(ax + sc.repX * repW, ay + sc.repY * repW);
   return { mx, my, dash: false };
 }
@@ -194,67 +225,67 @@ export const POLICIES: Record<string, PolicyFactory> = {
     };
   },
 
-  // "Intended play": drag the horde toward the rim, wait for the tilt, then
-  // dash back to the centre and let the horde slide off; repeat.
+  // "Intended play": (1) when the plate is level, walk the horde toward the rim
+  // through the emptiest lane; (2) once the plate leans that way, dash back past
+  // the pivot; (3) stand UPHILL of the pivot while the leaning horde slides off,
+  // sidestepping chasers; when the plate levels out again, repeat.
   baitDash: () => {
-    let phase: 'gather' | 'drag' | 'return' = 'gather';
-    let phaseT = 0;
+    let phase: 'uphill' | 'drag' | 'return' = 'uphill';
+    let phaseT = 0, levelT = 0;
     let ang = 0;
+    const go = (p: typeof phase) => { phase = p; phaseT = 0; };
     return (s, sc) => {
       phaseT += FIXED_DT;
       const resc = ledgeRescue(s);
-      if (resc) { phase = 'return'; phaseT = 0; return resc; }
+      if (resc) { go('return'); return resc; }
       const R = s.R;
       const r = Math.hypot(s.px, s.py);
-      const tilt = s.tiltMag;
-      const maxT = s.maxTilt;
-      const tiltAlong = (s.tiltX * Math.cos(ang) + s.tiltY * Math.sin(ang)) / Math.max(maxT, 1e-6);
+      const tn = s.tiltMag / Math.max(s.maxTilt, 1e-6);
+      const [tdx, tdy] = norm(s.tiltX, s.tiltY);
 
-      if (phase === 'gather') {
-        // hold near the pivot until a pack is chasing, then pick the emptiest sector to drag into
-        const p = panicDash(s, sc); if (p) return p;
-        if ((sc.n >= 6 && phaseT > 1.0) || phaseT > 3) {
-          // prefer the sector the horde's COM already leans to if tilt is non-trivial,
-          // otherwise the emptiest sector (clear walking lane).
+      if (phase === 'uphill') {
+        levelT = tn < 0.3 ? levelT + FIXED_DT : 0;
+        if (levelT > 1.5 && sc.n >= 10) {
+          // pick a drag lane: few bodies in the way, mild preference for where the mass already is
+          const comA = Math.atan2(sc.comY, sc.comX), comW = Math.hypot(sc.comX, sc.comY) / R;
           let best = 0, bestV = 1e9;
           for (let k = 0; k < 12; k++) {
-            const v = sc.sector[k] * 2 + sc.sector[(k + 1) % 12] + sc.sector[(k + 11) % 12];
+            const a = ((k + 0.5) / 12) * Math.PI * 2;
+            const v = sc.sector[k] * 2 + sc.sector[(k + 1) % 12] + sc.sector[(k + 11) % 12] - 6 * comW * Math.cos(a - comA);
             if (v < bestV) { bestV = v; best = k; }
           }
           ang = ((best + 0.5) / 12) * Math.PI * 2;
-          phase = 'drag'; phaseT = 0;
+          go('drag');
+        } else {
+          const p = panicDash(s, sc); if (p) return p;
+          const k = Math.min(1, tn / 0.5);
+          return steer(-tdx * 0.12 * R * k - s.px, -tdy * 0.12 * R * k - s.py + 1e-3, sc, 50);
         }
-        const [cx, cy] = norm(-s.px, -s.py);
-        const toC = Math.min(1, r / 50);
-        return steer(cx * toC + 1e-3, cy * toC, sc, 50);
       }
 
       if (phase === 'drag') {
-        // walk to 0.8R at angle ang; trigger the return once the plate leans our way
-        const tx = Math.cos(ang) * 0.8 * R - s.px;
-        const ty = Math.sin(ang) * 0.8 * R - s.py;
-        const there = Math.hypot(tx, ty) < 25;
-        const leaning = tiltAlong > 0.7;
-        const crowded = sc.close >= 3;
-        if ((leaning && r > 0.55 * R) || (there && phaseT > 0.6 && (tiltAlong > 0.4 || phaseT > 3.5)) || phaseT > 5 || (crowded && r > 0.5 * R)) {
-          phase = 'return'; phaseT = 0;
+        const tiltAlong = (s.tiltX * Math.cos(ang) + s.tiltY * Math.sin(ang)) / Math.max(s.maxTilt, 1e-6);
+        const tx = Math.cos(ang) * 0.7 * R - s.px;
+        const ty = Math.sin(ang) * 0.7 * R - s.py;
+        const there = Math.hypot(tx, ty) < 30;
+        const crowded = sc.close >= 3 && r > 0.45 * R;
+        if ((tiltAlong > 0.6 && r > 0.5 * R) || (there && (tiltAlong > 0.35 || phaseT > 4)) || phaseT > 6 || crowded) {
+          go('return');
           const [ux, uy] = norm(-s.px, -s.py);
-          // dash diagonally-in to avoid running straight through the chasers
           const side = Math.sign(-uy * sc.repX + ux * sc.repY) || 1;
           const [dx, dy] = norm(ux - uy * side * 0.5, uy + ux * side * 0.5);
           return { mx: dx, my: dy, dash: s.dashCd <= 0 };
         }
-        if (crowded) { const p = panicDash(s, sc); if (p) return p; }
-        // fight the downhill slide component sideways to the target
+        const p = panicDash(s, sc); if (p) return p;
         return steer(tx - s.tiltX * 40, ty - s.tiltY * 40, sc, 35);
       }
 
-      // return: head back to the pivot (slightly uphill of it), then regroup
+      // return: cross the pivot to the uphill side, then hold there
       const p = panicDash(s, sc); if (p) return p;
-      const goalX = -Math.cos(ang) * 0.12 * R - s.px;
-      const goalY = -Math.sin(ang) * 0.12 * R - s.py;
-      if (Math.hypot(goalX, goalY) < 30 || phaseT > 4) { phase = 'gather'; phaseT = 0; }
-      return steer(goalX, goalY, sc, 45);
+      const gx = -Math.cos(ang) * 0.12 * R - s.px;
+      const gy = -Math.sin(ang) * 0.12 * R - s.py;
+      if (Math.hypot(gx, gy) < 30 || phaseT > 3) go('uphill');
+      return steer(gx, gy, sc, 45);
     };
   },
 
@@ -280,6 +311,8 @@ export const POLICY_NAMES = Object.keys(POLICIES);
 
 // ============================================================== single run
 
+export const REACT_DEFAULT = 8; // ~133 ms: bots decide at ~7.5 Hz like a human, not every frame
+
 export interface RunResult {
   config: string;
   policy: string;
@@ -297,14 +330,21 @@ export interface RunResult {
   meanTilt: number; // time-averaged tilt / maxTilt (fraction 0..1)
   ledgeEvents: number; // times the player went past the rim
   ledgeRescues: number; // ... and came back
+  softlocks: number; // times the empty-card-pool soft-lock was hit (src bug)
+  freshFallShare: number; // share of overboards that fell < 1.5 s after spawning
+  maxLvlJump3s: number; // most levels gained inside a 3 s window (XP dump size)
+  dmgPerMin: number; // HP lost per minute survived
   ms: number;
 }
 
-export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600): RunResult {
+/** react: policy is re-evaluated every `react` steps and its input held in between (1 = superhuman 60 Hz; 8 ~ 133 ms human-ish reaction). */
+export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600, react = REACT_DEFAULT): RunResult {
   const kSnap = KINDS.map((k) => ({ ...k }));
   try {
     if (cfg.kinds) for (const [k, v] of Object.entries(cfg.kinds)) Object.assign(KINDS[+k], v);
-    const s = new Sim(seed);
+    const s = new SimX(seed);
+    if (cfg.mods?.spawnR) s.spawnR = cfg.mods.spawnR;
+    if (cfg.mods?.spawnUphill) s.spawnUphill = cfg.mods.spawnUphill;
     if (cfg.sim) {
       for (const [k, v] of Object.entries(cfg.sim)) (s as any)[k] = v;
       if ('R' in cfg.sim) (s as any).resizeGrid();
@@ -312,13 +352,42 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
     const pickRng = new Rng((seed * 2654435761) ^ 0x5bd1e995);
     const policy = POLICIES[policyName](new Rng(seed ^ 0x1234567));
     const t0 = performance.now();
-    let tiltAcc = 0, steps = 0, ledgeEvents = 0, ledgeRescues = 0, wasLedge = false;
-    const maxSteps = Math.round(tmax / FIXED_DT);
+    const prevAlive = new Uint8Array(MAX_ENEMIES);
+    const bornAt = new Float32Array(MAX_ENEMIES);
+    const lvlBySec: number[] = [1];
+    let freshFalls = 0, maxLvlJump3s = 0, dmgTaken = 0;
+    let held: Input | null = null;
+    let softlocks = 0, tiltAcc = 0, steps = 0, ledgeEvents = 0, ledgeRescues = 0, wasLedge = false;
+    const maxSteps = Math.round(tmax / FIXED_DT) + 3; // +3: float time accumulation reaches 600 a step late
     while (!s.over && steps < maxSteps) {
-      while (s.pendingChoices) s.choose(pickRng.int(s.pendingChoices.length));
-      const sc = scan(s);
-      s.step(policy(s, sc));
+      while (s.pendingChoices) {
+        // BUG WORKAROUND (src): once every card is maxed (34 picks) rollChoices()
+        // returns [] and the sim soft-locks (step() refuses to run while
+        // pendingChoices is non-null, choose() can't clear an empty list).
+        if (s.pendingChoices.length === 0) { s.pendingChoices = null; s.levelQueue = 0; softlocks++; break; }
+        s.choose(pickRng.int(s.pendingChoices.length));
+      }
+      if (steps % react === 0 || !held) held = policy(s, scan(s));
+      else held = { mx: held.mx, my: held.my, dash: false }; // a dash press is a single decision, not held
+      prevAlive.set(s.ealive);
+      const hp0 = s.hp;
+      s.step(held);
+      if (s.hp < hp0) dmgTaken += hp0 - s.hp;
+      s.drainEvents(); // headless: falls[] would otherwise grow forever
       steps++;
+      // spawn-age bookkeeping: which overboards were "fresh spawns falling straight off the rim"?
+      const R2 = s.R * s.R;
+      for (let i = 0; i < MAX_ENEMIES; i++) {
+        const was = prevAlive[i], now = s.ealive[i];
+        if (was === now) continue;
+        if (now) bornAt[i] = s.time;
+        else if (s.ex[i] * s.ex[i] + s.ey[i] * s.ey[i] > R2 && s.time - bornAt[i] < 1.5) freshFalls++;
+      }
+      if (steps % 60 === 0) {
+        lvlBySec.push(s.level);
+        const n = lvlBySec.length;
+        if (n > 3) maxLvlJump3s = Math.max(maxLvlJump3s, lvlBySec[n - 1] - lvlBySec[n - 4]);
+      }
       tiltAcc += s.tiltMag / s.maxTilt;
       const onLedge = s.ledgeTime > 0;
       if (onLedge && !wasLedge) ledgeEvents++;
@@ -333,7 +402,10 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
       level: s.level, kills: st.kills, overboard: st.overboard,
       xpOB: st.xpFromOverboard, xpKill: st.xpFromKills, obShare: tot > 0 ? st.xpFromOverboard / tot : 0,
       maxBurst: st.maxBurst, meanTilt: tiltAcc / Math.max(1, steps),
-      ledgeEvents, ledgeRescues, ms: performance.now() - t0,
+      ledgeEvents, ledgeRescues, softlocks,
+      freshFallShare: st.overboard > 0 ? freshFalls / st.overboard : 0, maxLvlJump3s,
+      dmgPerMin: dmgTaken / Math.max(s.time / 60, 1e-6),
+      ms: performance.now() - t0,
     };
   } finally {
     KINDS.forEach((k, i) => Object.assign(k, kSnap[i]));
@@ -342,7 +414,7 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
 
 // ============================================================== parallel pool
 
-export interface Job { cfg: Config; policy: string; seed: number; tmax: number }
+export interface Job { cfg: Config; policy: string; seed: number; tmax: number; react?: number }
 
 const SELF = fileURLToPath(import.meta.url);
 
@@ -350,7 +422,7 @@ const SELF = fileURLToPath(import.meta.url);
 export async function runJobs(list: Job[], jobs = 4, onDone?: (r: RunResult, done: number) => void): Promise<RunResult[]> {
   if (jobs <= 1) {
     const out: RunResult[] = [];
-    for (const j of list) { const r = runOne(j.cfg, j.policy, j.seed, j.tmax); out.push(r); onDone?.(r, out.length); }
+    for (const j of list) { const r = runOne(j.cfg, j.policy, j.seed, j.tmax, j.react); out.push(r); onDone?.(r, out.length); }
     return out;
   }
   // longest-first-ish: interleave so each worker gets a mix
@@ -379,7 +451,7 @@ export async function runJobs(list: Job[], jobs = 4, onDone?: (r: RunResult, don
 function workerMain() {
   process.on('message', (m: any) => {
     if (m.type !== 'jobs') return;
-    for (const j of m.jobs as Job[]) process.send!({ type: 'result', r: runOne(j.cfg, j.policy, j.seed, j.tmax) });
+    for (const j of m.jobs as Job[]) process.send!({ type: 'result', r: runOne(j.cfg, j.policy, j.seed, j.tmax, j.react) });
     process.send!({ type: 'done' });
   });
 }
@@ -402,7 +474,8 @@ export interface Summary {
   obMed: number; killMed: number; obShareAgg: number; obShareMed: number;
   lvlMed: number; tiltMean: number; wins: number;
   causes: Record<string, number>;
-  ledgeEvents: number; ledgeRescues: number;
+  ledgeEvents: number; ledgeRescues: number; softlockRuns: number;
+  freshFall: number; lvlJumpMed: number; dmgMed: number;
 }
 
 export function summarise(rs: RunResult[], policy: string): Summary {
@@ -418,6 +491,10 @@ export function summarise(rs: RunResult[], policy: string): Summary {
     lvlMed: med(r.map((x) => x.level)), tiltMean: r.reduce((a, x) => a + x.meanTilt, 0) / Math.max(1, r.length),
     wins: r.filter((x) => x.won).length, causes,
     ledgeEvents: r.reduce((a, x) => a + x.ledgeEvents, 0), ledgeRescues: r.reduce((a, x) => a + x.ledgeRescues, 0),
+    softlockRuns: r.filter((x) => x.softlocks > 0).length,
+    freshFall: (() => { const ob = r.reduce((a, x) => a + x.overboard, 0); return ob ? r.reduce((a, x) => a + x.freshFallShare * x.overboard, 0) / ob : 0; })(),
+    lvlJumpMed: med(r.map((x) => x.maxLvlJump3s)),
+    dmgMed: med(r.map((x) => x.dmgPerMin)),
   };
 }
 
@@ -426,10 +503,10 @@ const f1 = (v: number) => v.toFixed(1);
 const pct = (v: number) => (v * 100).toFixed(0) + '%';
 
 export function table(sums: Summary[]): string {
-  const head = '| policy | n | survival med [p25–p75] s | overboard med | kills med | XP from overboard (agg / med) | level med | mean tilt / max | wins | death causes | ledge (events/rescued) |';
-  const sep = '|---|---|---|---|---|---|---|---|---|---|---|';
+  const head = '| policy | n | survival med [p25–p75] s | overboard med | kills med | XP from overboard (agg / med) | level med | mean tilt / max | wins | death causes | ledge (events/rescued) | card-pool softlock runs | overboards that were fresh spawns (<1.5s) | max levels in 3s (med) | HP lost/min (med) |';
+  const sep = '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
   const rows = sums.map((s) =>
-    `| ${s.policy} | ${s.n} | ${f1(s.tMed)} [${f1(s.tP25)}–${f1(s.tP75)}] | ${f0(s.obMed)} | ${f0(s.killMed)} | ${pct(s.obShareAgg)} / ${pct(s.obShareMed)} | ${f0(s.lvlMed)} | ${pct(s.tiltMean)} | ${s.wins} | ${Object.entries(s.causes).map(([k, v]) => `${k}:${v}`).join(' ')} | ${s.ledgeEvents}/${s.ledgeRescues} |`,
+    `| ${s.policy} | ${s.n} | ${f1(s.tMed)} [${f1(s.tP25)}–${f1(s.tP75)}] | ${f0(s.obMed)} | ${f0(s.killMed)} | ${pct(s.obShareAgg)} / ${pct(s.obShareMed)} | ${f0(s.lvlMed)} | ${pct(s.tiltMean)} | ${s.wins} | ${Object.entries(s.causes).map(([k, v]) => `${k}:${v}`).join(' ')} | ${s.ledgeEvents}/${s.ledgeRescues} | ${s.softlockRuns} | ${pct(s.freshFall)} | ${f0(s.lvlJumpMed)} | ${f0(s.dmgMed)} |`,
   );
   return [head, sep, ...rows].join('\n');
 }
@@ -479,7 +556,8 @@ export function configFromArgs(a: Record<string, string>): Config {
       (cfg.kinds[+ki] ??= {} as any)[f as keyof KindDef] = +v;
     }
   }
-  if (!a.set && !a.kind) cfg.name = 'baseline';
+  if (a.spawnR || a.spawnUphill) cfg.mods = { spawnR: +(a.spawnR ?? 0), spawnUphill: +(a.spawnUphill ?? 0) };
+  if (!a.set && !a.kind && !a.spawnR && !a.spawnUphill) cfg.name = 'baseline';
   return cfg;
 }
 
@@ -491,12 +569,13 @@ async function main() {
   const pols = (a.policies ?? POLICY_NAMES.join(',')).split(',');
   const cfg = configFromArgs(a);
   const list: Job[] = [];
-  for (const p of pols) for (let k = 0; k < seeds; k++) list.push({ cfg, policy: p, seed: 1000 + k * 7919, tmax });
+  const react = +(a.react ?? REACT_DEFAULT);
+  for (const p of pols) for (let k = 0; k < seeds; k++) list.push({ cfg, policy: p, seed: 1000 + k * 7919, tmax, react });
   const t0 = Date.now();
   const rs = await runJobs(list, jobs, (_, d) => { if (process.stderr.isTTY) process.stderr.write(`\r${d}/${list.length}`); });
   if (process.stderr.isTTY) process.stderr.write('\n');
   const sums = pols.map((p) => summarise(rs, p));
-  console.log(`config: ${JSON.stringify(cfg)}  seeds=${seeds} tmax=${tmax}s  wall=${((Date.now() - t0) / 1000).toFixed(1)}s\n`);
+  console.log(`config: ${JSON.stringify(cfg)}  seeds=${seeds} tmax=${tmax}s react=${react} steps  wall=${((Date.now() - t0) / 1000).toFixed(1)}s\n`);
   console.log(table(sums));
   console.log('');
   const v = degeneracy(sums);
