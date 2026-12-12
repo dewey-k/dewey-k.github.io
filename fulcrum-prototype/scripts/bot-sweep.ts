@@ -48,14 +48,22 @@ export interface Config {
   };
   /** card ids (or kinds: 'weapon','gear','rule','cursed') never picked on level-up */
   ban?: string[];
+  /** disable the telegraph-dodge reflex (charger lunges, spitter orbs) of the moving policies */
+  noDodge?: boolean;
 }
+
+/** set per run from cfg.noDodge (policies are plain closures) */
+let DODGE = true;
 
 /** Picks a level-up card honouring cfg.ban (re-rolls; falls back to MEND). */
 function pickCard(s: Sim, rng: Rng, ban?: string[]): void {
   const ok = (c: CardDef) => !ban || (!ban.includes(c.id) && !ban.includes(c.kind));
   let ch = s.pendingChoices!.filter(ok);
   for (let k = 0; k < 20 && !ch.length; k++) ch = s.rollChoices().filter(ok);
-  if (!ch.length) ch = [CARD_BY_ID.mend];
+  if (!ch.length) {
+    if (ban?.includes('mend')) { s.pendingChoices = null; s.levelQueue = 0; return; } // level-up does nothing
+    ch = [CARD_BY_ID.mend];
+  }
   s.pendingChoices = [ch[rng.int(ch.length)]];
   s.choose(0);
 }
@@ -108,13 +116,16 @@ export interface Scan {
   sector: number[];
   // radial distribution: mass with r > 0.7R
   rimMass: number;
+  // telegraphed threats (charger wind-up/lunge lines, incoming spitter orbs): sidestep vector, 0 if none
+  dodgeX: number;
+  dodgeY: number;
 }
 
 export function scan(s: Sim): Scan {
   const sc: Scan = {
     n: 0, nearD: 1e9, nearX: 1, nearY: 0, repX: 0, repY: 0, close: 0,
     locX: 0, locY: 0, locW: 0, comX: 0, comY: 0, mass: 0,
-    sector: new Array(12).fill(0), rimMass: 0,
+    sector: new Array(12).fill(0), rimMass: 0, dodgeX: 0, dodgeY: 0,
   };
   const px = s.px, py = s.py, R = s.R;
   for (let i = 0; i < MAX_ENEMIES; i++) {
@@ -143,6 +154,33 @@ export function scan(s: Sim): Scan {
       const w = 1 / Math.max(d, 10);
       sc.locX += x * w; sc.locY += y * w; sc.locW += w;
     }
+    // charger about to lunge / lunging along a locked line through us: step off the line
+    if (s.ekind[i] === 5 && s.estate[i] > 0 && d < 300) {
+      const ux = s.edx[i], uy = s.edy[i];
+      const rx = px - x, ry = py - y;
+      const along = rx * ux + ry * uy, perp = rx * uy - ry * ux;
+      if (along > 0 && along < 260 && Math.abs(perp) < kd.radius + s.pRadius + 16) {
+        let side = Math.sign(perp);
+        if (side === 0) side = Math.sign(-px * uy + py * ux) || 1;
+        const urg = s.estate[i] === 2 ? 2 : 1;
+        sc.dodgeX += uy * side * urg; sc.dodgeY += -ux * side * urg;
+      }
+    }
+  }
+  for (let o = 0; o < s.oalive.length; o++) {
+    if (!s.oalive[o]) continue;
+    const rx = px - s.ox[o], ry = py - s.oy[o];
+    const vx = s.ovx[o], vy = s.ovy[o];
+    const v2 = vx * vx + vy * vy || 1;
+    const tca = (rx * vx + ry * vy) / v2;
+    if (tca <= 0 || tca > 0.7) continue;
+    const mx = rx - vx * tca, my = ry - vy * tca; // miss vector at closest approach
+    const md = Math.hypot(mx, my);
+    if (md > s.pRadius + 14) continue;
+    const vl = Math.sqrt(v2);
+    let nx = -vy / vl, ny = vx / vl;
+    if (md > 1e-3 ? nx * mx + ny * my < 0 : nx * -px + ny * -py < 0) { nx = -nx; ny = -ny; }
+    sc.dodgeX += nx * 1.5; sc.dodgeY += ny * 1.5;
   }
   if (sc.mass > 0) { sc.comX /= sc.mass; sc.comY /= sc.mass; }
   if (sc.locW > 0) { sc.locX /= sc.locW; sc.locY /= sc.locW; }
@@ -174,6 +212,15 @@ function ledgeRescue(s: Sim): Input | null {
   return null;
 }
 
+/** Telegraph dodge: sidestep charger lines / orbs (blended toward the centre near the rim). */
+function dodge(s: Sim, sc: Scan): Input | null {
+  if (!DODGE || (sc.dodgeX === 0 && sc.dodgeY === 0)) return null;
+  let [ux, uy] = norm(sc.dodgeX, sc.dodgeY);
+  const r = Math.hypot(s.px, s.py);
+  if (r > 0.7 * s.R && ux * s.px + uy * s.py > 0) { const [cx, cy] = norm(-s.px, -s.py); [ux, uy] = norm(ux + cx, uy + cy); }
+  return { mx: ux, my: uy, dash: false };
+}
+
 function panicDash(s: Sim, sc: Scan): Input | null {
   if (s.dashCd > 0 || sc.close < 3) return null;
   let [ux, uy] = norm(sc.repX, sc.repY);
@@ -202,7 +249,7 @@ export const POLICIES: Record<string, PolicyFactory> = {
 
   // Stay near the pivot, stepping away from the nearest enemy.
   parkPivot: () => (s, sc) => {
-    const r = ledgeRescue(s) ?? panicDash(s, sc);
+    const r = ledgeRescue(s) ?? dodge(s, sc) ?? panicDash(s, sc);
     if (r) return r;
     const toC = Math.min(1, Math.hypot(s.px, s.py) / 60);
     const [cx, cy] = norm(-s.px, -s.py);
@@ -214,7 +261,7 @@ export const POLICIES: Record<string, PolicyFactory> = {
 
   // Circle counter-clockwise at ~0.8R.
   orbitRim: () => (s, sc) => {
-    const r0 = ledgeRescue(s) ?? panicDash(s, sc);
+    const r0 = ledgeRescue(s) ?? dodge(s, sc) ?? panicDash(s, sc);
     if (r0) return r0;
     const r = Math.hypot(s.px, s.py) || 1;
     const ux = s.px / r, uy = s.py / r;
@@ -229,7 +276,7 @@ export const POLICIES: Record<string, PolicyFactory> = {
   kite: () => {
     let spin = 1;
     return (s, sc) => {
-      const r0 = ledgeRescue(s) ?? panicDash(s, sc);
+      const r0 = ledgeRescue(s) ?? dodge(s, sc) ?? panicDash(s, sc);
       if (r0) return r0;
       let ax = 0, ay = 0;
       if (sc.locW > 0) [ax, ay] = norm(s.px - sc.locX, s.py - sc.locY);
@@ -262,6 +309,7 @@ export const POLICIES: Record<string, PolicyFactory> = {
       phaseT += FIXED_DT;
       const resc = ledgeRescue(s);
       if (resc) { go('return'); return resc; }
+      const dg = dodge(s, sc); if (dg) return dg;
       const R = s.R;
       const r = Math.hypot(s.px, s.py);
       const tn = s.tiltMag / Math.max(s.maxTilt, 1e-6);
@@ -377,6 +425,7 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
   const kSnap = KINDS.map((k) => ({ ...k }));
   try {
     if (cfg.kinds) for (const [k, v] of Object.entries(cfg.kinds)) Object.assign(KINDS[+k], v);
+    DODGE = !cfg.noDodge;
     const s = new SimX(seed);
     const startT = cfg.start?.time ?? 0;
     if (startT) s.time = startT;
@@ -635,8 +684,9 @@ export function configFromArgs(a: Record<string, string>): Config {
       ((cfg.kinds[+ki] ??= {}) as Record<string, number>)[f] = +v;
     }
   }
+  if (a.nododge) cfg.noDodge = true;
   if (a.spawnR || a.spawnUphill) cfg.mods = { spawnR: +(a.spawnR ?? 0), spawnUphill: +(a.spawnUphill ?? 0) };
-  if (!a.set && !a.kind && !a.spawnR && !a.spawnUphill) cfg.name = 'baseline';
+  if (!a.set && !a.kind && !a.spawnR && !a.spawnUphill) cfg.name = a.nododge ? 'baseline-nododge' : 'baseline';
   return cfg;
 }
 

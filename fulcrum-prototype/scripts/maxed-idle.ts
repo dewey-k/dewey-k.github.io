@@ -12,6 +12,9 @@ for (let s = 1; s <= seeds; s++) {
   sim.time = startAt;
   sim.maxOutCards();
   sim.hp = sim.maxHp;
+  // a player holding every card is ~level 76; starting at 1 would hand out dozens of free MEND heals
+  sim.level = 76;
+  sim.xpNeed = Math.floor(8 + 76 * 5 + 76 ** 2);
   while (!sim.over) {
     if (sim.pendingChoices) sim.choose(0);
     sim.step({ mx: 0, my: 0, dash: false });

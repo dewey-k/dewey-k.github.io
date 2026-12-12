@@ -57,7 +57,10 @@ async function main() {
   if (mode === 'maxed') {
     const at = +(a.at ?? 300);
     const pols = (a.policies ?? 'idle,parkPivot,kite,baitDash,orbitRim').split(',');
-    const cfg: Config = { name: `maxed@${at}${a.lvl1 ? '-lvl1' : ''}`, start: { time: at, maxOut: true, realLevel: !a.lvl1 } };
+    const cfg: Config = {
+      name: `maxed@${at}${a.lvl1 ? '-lvl1' : ''}${a.nomend ? '-nomend' : ''}${a.nododge ? '-nododge' : ''}`,
+      start: { time: at, maxOut: true, realLevel: !a.lvl1 }, ban: a.nomend ? ['mend'] : undefined, noDodge: !!a.nododge,
+    };
     const rs = await runJobs(jobsFor([cfg], pols), jobs);
     console.log(`maxed: every card maxed at t=${at}s, ${seeds} seeds, react 8 (run ends/wins at t=600 → max survival ${600 - at}s). wall ${((Date.now() - t0) / 1000).toFixed(0)}s\n`);
     console.log(HEAD); console.log(SEP);
@@ -68,6 +71,11 @@ async function main() {
     const worstMover = movers.reduce((x, y) => (y.sMed < x.sMed ? y : x));
     const pass = movers.every((m) => m.sMed >= 1.25 * idle.sMed);
     console.log(`\n[${pass ? 'PASS' : 'FAIL'}] every mover survives >= 1.25x idle (idle ${f1(idle.sMed)} s; worst mover ${worstMover.policy} ${f1(worstMover.sMed)} s = ${(worstMover.sMed / idle.sMed).toFixed(2)}x)`);
+    for (const p of pols) {
+      const c: Record<string, number> = {};
+      for (const x of rs.filter((x) => x.policy === p)) c[x.cause] = (c[x.cause] ?? 0) + 1;
+      console.log(`  ${p} death causes: ${Object.entries(c).map(([k, v]) => `${k}:${v}`).join(' ')}`);
+    }
     // per-kind damage for idle vs best mover
     for (const p of ['idle', 'baitDash']) {
       const r = rs.filter((x) => x.policy === p);

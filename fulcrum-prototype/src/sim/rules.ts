@@ -19,14 +19,14 @@ export interface CardDef {
 
 export const CARDS: CardDef[] = [
   // ---- weapons: each one plays with the plate differently ----
-  { id: 'orbit', name: 'ORBIT BLADES', desc: '주위를 도는 칼날. 닿은 적을 바깥으로 밀어냅니다. 레벨마다 칼날 +1.', kind: 'weapon', max: 3 },
-  { id: 'well', name: 'GRAVITY WELL', desc: '판이 기운 쪽 가장자리에 중력 우물을 엽니다. 주변 적을 빨아들여 떨어뜨립니다.', kind: 'weapon', max: 3 },
+  { id: 'orbit', name: 'ORBIT BLADES', desc: '주위를 도는 칼날. 닿은 적을 강하게 밀어냅니다(피해는 약함). 레벨마다 칼날 +1.', kind: 'weapon', max: 3 },
+  { id: 'well', name: 'GRAVITY WELL', desc: '판이 기운 쪽 가장자리에 중력 우물을 엽니다. 판 바깥쪽에서 주변 적을 강하게 끌어당겨 떨어뜨립니다.', kind: 'weapon', max: 3 },
   { id: 'weight', name: 'DEADWEIGHT', desc: '9초마다 발밑에 무거운 추를 내려놓습니다. 추 쪽으로 판이 기웁니다.', kind: 'weapon', max: 3 },
-  { id: 'spark', name: 'CHAIN SPARK', desc: '번개가 적 사이를 튀며 연쇄 피해를 줍니다. 레벨마다 연쇄 +2.', kind: 'weapon', max: 3 },
+  { id: 'spark', name: 'CHAIN SPARK', desc: '번개가 적 사이를 튀며 맞은 적을 밀쳐냅니다. 레벨마다 연쇄 +2.', kind: 'weapon', max: 3 },
   { id: 'mine', name: 'DASH MINES', desc: '대시한 자리에 지뢰를 남깁니다. 폭발이 적을 사방으로 날려 보냅니다.', kind: 'weapon', max: 3 },
   { id: 'ram', name: 'BATTERING DASH', desc: '대시로 부딪힌 적에게 큰 피해와 넉백을 줍니다.', kind: 'weapon', max: 3 },
-  { id: 'lance', name: 'PIERCING LANCE', desc: '가장 가까운 적을 향해 일직선의 창을 쏩니다. 줄 선 적을 모두 꿰뚫습니다.', kind: 'weapon', max: 3 },
-  { id: 'shock', name: 'SHOCKWAVE', desc: '4초마다 주변 적을 바깥으로 밀어내는 충격파. 레벨마다 범위·힘 증가.', kind: 'weapon', max: 3 },
+  { id: 'lance', name: 'PIERCING LANCE', desc: '가장 가까운 적을 향해 일직선의 창을 쏩니다. 줄 선 적을 모두 꿰뚫고 멀리 밀어냅니다.', kind: 'weapon', max: 3 },
+  { id: 'shock', name: 'SHOCKWAVE', desc: '3초마다 주변 적을 바깥으로 밀어내는 충격파. 레벨마다 범위·힘 증가.', kind: 'weapon', max: 3 },
 
   // ---- gear ----
   { id: 'multi', name: 'SPLIT BARREL', desc: '기본 탄환 +1발 (서로 다른 적을 조준).', kind: 'gear', max: 4 },
@@ -55,13 +55,13 @@ export const CARDS: CardDef[] = [
   { id: 'momentum', name: 'MOMENTUM', desc: '적이 떨어질 때마다 잠시 모든 공격 속도가 빨라집니다.', kind: 'rule', max: 1 },
 
   // ---- cursed ----
-  { id: 'fat', name: 'FAT HORDE', desc: '[저주] 적의 무게 ×1.6 — 판이 더 크게 기울고 넉백에 강해집니다. 경험치 ×1.5', kind: 'cursed', max: 1 },
-  { id: 'shrink', name: 'SHRINKING PLATE', desc: '[저주] 판 반지름 −12%. 경험치 ×1.5', kind: 'cursed', max: 1 },
-  { id: 'frenzy', name: 'FRENZY', desc: '[저주] 적 이동 속도 +20%. 경험치 ×1.5', kind: 'cursed', max: 1 },
-  { id: 'nobrakes', name: 'NO BRAKES', desc: '[저주] 당신이 더 미끄러집니다. 대신 대시 대기시간 −40%, 경험치 ×1.3', kind: 'cursed', max: 1 },
+  { id: 'fat', name: 'FAT HORDE', desc: '[저주] 적의 무게 ×1.6, 접촉 피해 +30% — 판이 크게 기울고 넉백에 강해집니다. 경험치 +25%', kind: 'cursed', max: 1 },
+  { id: 'shrink', name: 'SHRINKING PLATE', desc: '[저주] 판이 서서히 12% 줄어들고 적이 25% 더 자주 나옵니다. 경험치 +25%', kind: 'cursed', max: 1 },
+  { id: 'frenzy', name: 'FRENZY', desc: '[저주] 적 이동 속도 +20%. 경험치 +35%', kind: 'cursed', max: 1 },
+  { id: 'nobrakes', name: 'NO BRAKES', desc: '[저주] 당신이 더 미끄러집니다. 대신 대시 대기시간 −40%, 경험치 +25%', kind: 'cursed', max: 1 },
 ];
 
 // Offered only once every other card is maxed out (prevents a late-run soft-lock).
-export const MEND_CARD: CardDef = { id: 'mend', name: 'HOTFIX: MEND', desc: '체력 15% 회복. (모든 카드를 최대로 모았을 때만 등장)', kind: 'gear', max: 9999 };
+export const MEND_CARD: CardDef = { id: 'mend', name: 'HOTFIX: MEND', desc: '체력 5% 회복. (모든 카드를 최대로 모았을 때만 등장)', kind: 'gear', max: 9999 };
 
 export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries([...CARDS, MEND_CARD].map((c) => [c.id, c]));

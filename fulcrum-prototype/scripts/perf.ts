@@ -7,7 +7,9 @@
 
 import { Sim } from '../src/sim/sim';
 
-const PHASES = ['updateTilt', 'spawn', 'updatePlayer', 'buildGrid', 'updateEnemies', 'updateWeapon', 'updateBolts', 'updateGems'] as const;
+const PHASES = ['updateTilt', 'spawn', 'updatePlayer', 'buildGrid', 'updateEnemies', 'updateOrbs', 'updateWeapon', 'updateBolts', 'updateExtraWeapons', 'updateGems'] as const;
+const WEAPON_LEVELS = ['orbitLevel', 'wellLevel', 'weightLevel', 'sparkLevel', 'mineLevel', 'ramLevel', 'lanceLevel', 'shockLevel'] as const;
+type Scenario = 'still' | 'circle' | 'loaded' | 'maxed';
 
 function parseArgs(argv: string[]) {
   const a: Record<string, string> = {};
@@ -17,9 +19,17 @@ function parseArgs(argv: string[]) {
 
 const quant = (xs: number[], q: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 
-function bench(n: number, steps: number, warm: number, scenario: 'still' | 'circle' | 'loaded', phased: boolean) {
+function bench(n: number, steps: number, warm: number, scenario: Scenario, phased: boolean, without?: string) {
   const s = new Sim(42);
   s.stressCount = n;
+  if (scenario === 'maxed') {
+    // every card at max (all 8 weapons live) and the full enemy mix incl. spitters/chargers/clingers
+    s.maxOutCards();
+    if (without) (s as any)[without] = 0;
+    const mix = [0, 0, 0, 1, 2, 4, 5, 6];
+    const orig = s.spawnEnemy.bind(s);
+    s.spawnEnemy = (kind: number, angle?: number) => orig(kind === 3 ? 3 : mix[s.rng.int(mix.length)], angle);
+  }
   if (scenario === 'loaded') { // late-run weapon loadout: more bolts + shockwave
     for (const c of ['multi', 'multi', 'multi', 'rapid', 'rapid', 'shock', 'shock', 'magnet']) s.applyCard(c);
   }
@@ -42,7 +52,7 @@ function bench(n: number, steps: number, warm: number, scenario: 'still' | 'circ
   try {
     for (let k = 0; k < warm + steps; k++) {
       const a = k / 60;
-      const inp = scenario === 'circle' ? { mx: Math.cos(a), my: Math.sin(a), dash: false } : { mx: 0, my: 0, dash: false };
+      const inp = scenario === 'circle' || scenario === 'maxed' ? { mx: Math.cos(a), my: Math.sin(a), dash: scenario === 'maxed' && k % 60 === 0 } : { mx: 0, my: 0, dash: false };
       if (k === warm) for (const p of PHASES) acc[p] = 0;
       const t = performance.now();
       s.step(inp);
@@ -59,21 +69,35 @@ function bench(n: number, steps: number, warm: number, scenario: 'still' | 'circ
 const a = parseArgs(process.argv.slice(2));
 const counts = (a.counts ?? '500,1000,1500,2400').split(',').map(Number);
 const steps = +(a.steps ?? 1200), warm = +(a.warm ?? 300);
+const scenarios: Scenario[] = (a.scenarios ?? 'still,circle,loaded,maxed').split(',') as Scenario[];
 
 console.log(`node ${process.version}, ${steps} measured steps after ${warm} warm-up steps\n`);
 console.log('| enemies | scenario | mean ms/step | p50 | p95 | max | budget 4 ms (1,500) |');
 console.log('|---|---|---|---|---|---|---|');
 const phaseRows: string[] = [];
 for (const n of counts) {
-  for (const sc of ['still', 'circle', 'loaded'] as const) {
+  for (const sc of scenarios) {
     const r = bench(n, steps, warm, sc, false);
     console.log(`| ${n} | ${sc} | ${r.mean.toFixed(3)} | ${r.p50.toFixed(3)} | ${r.p95.toFixed(3)} | ${r.max.toFixed(2)} | ${r.mean <= 4 ? 'ok' : 'OVER'} |`);
   }
-  const ph = bench(n, steps, warm, 'loaded', true);
+  const ph = bench(n, steps, warm, scenarios.includes('maxed') ? 'maxed' : 'loaded', true);
   const tot = Object.values(ph.phases!).reduce((x, y) => x + y, 0);
   phaseRows.push(`| ${n} | ${PHASES.map((p) => `${ph.phases![p].toFixed(3)} (${((ph.phases![p] / tot) * 100).toFixed(0)}%)`).join(' | ')} |`);
 }
-console.log('\nPer-phase mean ms/step (scenario "loaded", instrumented — wrapper overhead included):\n');
+console.log(`\nPer-phase mean ms/step (scenario "${scenarios.includes('maxed') ? 'maxed' : 'loaded'}", instrumented — wrapper overhead included):\n`);
 console.log(`| enemies | ${PHASES.join(' | ')} |`);
 console.log(`|---|${PHASES.map(() => '---').join('|')}|`);
 for (const r of phaseRows) console.log(r);
+
+if (a.weapons) {
+  // marginal cost of each weapon: maxed scenario with that one weapon switched off
+  const n = +a.weapons;
+  const full = bench(n, steps, warm, 'maxed', false);
+  console.log(`\nMarginal weapon cost at ${n} enemies (maxed, circle+dash): full ${full.mean.toFixed(3)} ms/step\n`);
+  console.log('| weapon off | mean ms/step | saved |');
+  console.log('|---|---|---|');
+  for (const w of WEAPON_LEVELS) {
+    const r = bench(n, steps, warm, 'maxed', false, w);
+    console.log(`| ${w} | ${r.mean.toFixed(3)} | ${(full.mean - r.mean).toFixed(3)} |`);
+  }
+}

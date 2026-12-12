@@ -15,6 +15,8 @@ const MAX_BOLTS = 400;
 const MAX_GEMS = 900;
 const MAX_ORBS = 320;
 
+/** Stress mode spawns every regular kind, so orbs and lunges are exercised too. */
+const STRESS_MIX = [0, 1, 2, 4, 5, 6];
 export const RUN_LENGTH = 600; // seconds — survive to win
 export const BOSS_TIME = 420;
 
@@ -87,6 +89,12 @@ export class Sim {
   enemyMassMul = 1;
   enemySpeedMul = 1;
   xpMul = 1;
+  /** Additive XP bonuses (greed, curses) — summed, not multiplied, so they can't snowball. */
+  private xpBonus = 0;
+  contactMul = 1;
+  spawnMul = 1;
+  /** Shrink curse eases the rim inward instead of snapping. */
+  private targetR = 0;
   overboardXpMul = 0.7;
 
   // ---- plate ----
@@ -343,7 +351,7 @@ export class Sim {
       case 'thorns': this.thorns += 1; break;
       case 'vital': this.maxHp += 30; this.hp = this.maxHp; break;
       case 'magnet': this.pickup *= 1.6; break;
-      case 'greed': this.xpMul *= 1.2; break;
+      case 'greed': this.addXpBonus(0.2); break;
       // rules
       case 'ice': this.frictionMul *= 0.42; break;
       case 'steep': this.maxTilt *= 1.4; break;
@@ -353,13 +361,18 @@ export class Sim {
       case 'chain': this.chainRule = true; break;
       case 'momentum': this.momentumRule = true; break;
       // cursed
-      case 'fat': this.enemyMassMul *= 1.6; this.xpMul *= 1.5; break;
-      case 'shrink': this.R *= 0.88; this.xpMul *= 1.5; this.resizeGrid(); break;
-      case 'frenzy': this.enemySpeedMul *= 1.2; this.xpMul *= 1.5; break;
-      case 'nobrakes': this.pFriction *= 0.5; this.pSlide *= 1.3; this.dashCdMax *= 0.6; this.xpMul *= 1.3; break;
+      case 'fat': this.enemyMassMul *= 1.6; this.contactMul *= 1.3; this.addXpBonus(0.25); break;
+      case 'shrink': this.targetR = this.R * 0.88; this.spawnMul *= 1.25; this.addXpBonus(0.25); break;
+      case 'frenzy': this.enemySpeedMul *= 1.2; this.addXpBonus(0.35); break;
+      case 'nobrakes': this.pFriction *= 0.5; this.pSlide *= 1.3; this.dashCdMax *= 0.6; this.addXpBonus(0.25); break;
       // fallback
-      case 'mend': this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.15); break;
+      case 'mend': this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.05); break;
     }
+  }
+
+  private addXpBonus(v: number) {
+    this.xpBonus += v;
+    this.xpMul = 1 + this.xpBonus;
   }
 
   /** Test helper: take every card to its maximum (used by the "maxed idle" check). */
@@ -375,12 +388,18 @@ export class Sim {
     this.time += dt;
     this.chainBudget = 160;
 
+    if (this.targetR > 0) {
+      // ease toward the shrunken radius over ~2.5 s; the grid only needs to shrink once at the end
+      this.R = Math.max(this.targetR, this.R - this.R * 0.048 * dt);
+      if (this.R <= this.targetR) { this.R = this.targetR; this.targetR = 0; this.resizeGrid(); }
+    }
     this.updateTilt(dt);
     this.spawn(dt);
     this.updatePlayer(input, dt);
     this.buildGrid();
     this.updateEnemies(dt);
     this.updateOrbs(dt);
+    if (this.over) return; // died this step: no weapons/XP on the death frame
     this.updateWeapon(dt);
     this.updateBolts(dt);
     this.updateExtraWeapons(dt);
@@ -433,7 +452,7 @@ export class Sim {
     // cumulative mix that shifts over the run
     const pHeavy = Math.min(0.15, Math.max(0, (t - 140) / 320));
     const pMed = Math.min(0.3, Math.max(0, (t - 40) / 220));
-    const pCharge = Math.min(0.12, Math.max(0, (t - 70) / 300));
+    const pCharge = Math.min(0.12, Math.max(0, (t - 110) / 300));
     const pSpit = Math.min(0.14, Math.max(0, (t - 100) / 300));
     const pCling = Math.min(0.07, Math.max(0, (t - 200) / 400));
     let r = this.rng.next();
@@ -447,11 +466,11 @@ export class Sim {
 
   private spawn(dt: number) {
     if (this.stressCount) {
-      while (this.enemyCount < this.stressCount) this.spawnEnemy(this.rng.int(3));
+      while (this.enemyCount < this.stressCount) this.spawnEnemy(STRESS_MIX[this.rng.int(STRESS_MIX.length)]);
       return;
     }
     const t = this.time;
-    const rate = Math.min(30, 1.4 + t * 0.045 + (t / 60) ** 2 * 0.5);
+    const rate = Math.min(30, 1.4 + t * 0.045 + (t / 60) ** 2 * 0.5) * this.spawnMul;
     this.spawnAcc += rate * dt;
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
@@ -501,6 +520,7 @@ export class Sim {
     this.estate[i] = 0;
     this.etimer[i] = 0;
     this.eOrbitHit[i] = 0;
+    this.eRamId[i] = 0;
     this.enemyCount++;
     if (kind === 3) this.bossIdx = i;
     return i;
@@ -521,7 +541,7 @@ export class Sim {
       const gain = KINDS[k].xp * this.xpMul * this.overboardXpMul;
       this.stats.xpFromOverboard += gain;
       this.addXp(gain);
-      if (this.momentumRule) this.momentum = Math.min(4, this.momentum + 0.12);
+      if (this.momentumRule) this.momentum = Math.min(4, this.momentum + 0.3);
       if (this.chainRule && this.chainBudget > 0) this.chainPull(this.ex[i], this.ey[i]);
     } else {
       this.stats.kills++;
@@ -531,12 +551,12 @@ export class Sim {
 
   /** CHAIN REACTION: a falling enemy drags its neighbours toward the rim. */
   private chainPull(x: number, y: number) {
-    const near = this.queryNear(x, y, 80);
+    const near = this.queryNear(x, y, 110);
     for (const j of near) {
       if (this.chainBudget-- <= 0) break;
       const d = Math.hypot(this.ex[j], this.ey[j]) || 1;
       const m = KINDS[this.ekind[j]].mass * this.enemyMassMul;
-      const f = 240 / Math.sqrt(m);
+      const f = 520 / Math.sqrt(m);
       this.evx[j] += (this.ex[j] / d) * f;
       this.evy[j] += (this.ey[j] / d) * f;
     }
@@ -558,7 +578,7 @@ export class Sim {
   }
 
   private addXp(v: number) {
-    if (this.stressCount) return;
+    if (this.stressCount || this.over) return;
     this.xp += v;
     while (this.xp >= this.xpNeed) {
       this.xp -= this.xpNeed;
@@ -751,10 +771,10 @@ export class Sim {
     if (this.shockLevel > 0) {
       this.shockCd -= dt;
       if (this.shockCd <= 0) {
-        this.shockCd = 4;
+        this.shockCd = 3;
         this.shockFired = true;
         const rad = 120 + 30 * this.shockLevel;
-        const force = 260 + 120 * this.shockLevel;
+        const force = 360 + 160 * this.shockLevel;
         for (let i = 0; i < MAX_ENEMIES; i++) {
           if (!this.ealive[i]) continue;
           const dx = this.ex[i] - px;
@@ -849,7 +869,8 @@ export class Sim {
           wantY = dx * s;
           want *= 0.7;
         }
-        this.ecd[i] -= dt;
+        // stillness tax: a player who stops moving gets shot at twice as often
+        this.ecd[i] -= dt * (this.stillTime > 1 ? 2 : 1);
         if (this.ecd[i] <= 0 && dist < 440) {
           this.ecd[i] = Math.max(1.3, 2.6 - this.time / 400) + this.rng.next() * 0.6;
           this.fireOrb(x, y, dx, dy, kd.dmg);
@@ -869,7 +890,7 @@ export class Sim {
           this.etimer[i] -= dt;
           if (this.etimer[i] <= 0) {
             this.estate[i] = 2;
-            this.etimer[i] = 0.5;
+            this.etimer[i] = 0.65;
           }
         } else {
           lunging = true;
@@ -897,7 +918,7 @@ export class Sim {
         const q2 = qx * qx + qy * qy;
         if (q2 < wl.r * wl.r && q2 > 1) {
           const q = Math.sqrt(q2);
-          const pull = (620 * (1 - q / wl.r) * dt) / Math.sqrt(kd.mass * this.enemyMassMul);
+          const pull = (1400 * (1 - q / wl.r) * dt) / Math.sqrt(kd.mass * this.enemyMassMul);
           vx += (qx / q) * pull;
           vy += (qy / q) * pull;
         }
@@ -923,7 +944,7 @@ export class Sim {
       const qx = nx - px;
       const qy = ny - py;
       if (qx * qx + qy * qy < pr * pr) {
-        contactDmg = Math.max(contactDmg, kd.dmg * (lunging ? 1.3 : 1));
+        contactDmg = Math.max(contactDmg, kd.dmg * this.contactMul * (lunging ? 1.3 : 1));
         // bodies push the player a little — heavy ones shove hard
         const m = kd.mass * this.enemyMassMul;
         const shove = Math.min(60, 6 * Math.sqrt(m)) * dt * 10;
@@ -1091,7 +1112,7 @@ export class Sim {
     if (this.orbitLevel > 0) {
       this.orbitAngle += dt * 3.4;
       const n = 1 + this.orbitLevel;
-      const dmg = 4 + 3 * this.orbitLevel;
+      const dmg = 1 + this.orbitLevel;
       for (let s = 0; s < n; s++) {
         const a = this.orbitAngle + (s * Math.PI * 2) / n;
         const bx = px + Math.cos(a) * 62;
@@ -1099,7 +1120,7 @@ export class Sim {
         for (const j of this.queryNear(bx, by, 12)) {
           if (this.eOrbitHit[j] > 0) continue;
           this.eOrbitHit[j] = 0.35;
-          this.hitEnemy(j, dmg, this.ex[j] - px, this.ey[j] - py, 260);
+          this.hitEnemy(j, dmg, this.ex[j] - px, this.ey[j] - py, 380);
         }
       }
     }
@@ -1118,8 +1139,8 @@ export class Sim {
           ay = this.comY;
         }
         const a = Math.hypot(ax, ay) > 1e-4 ? Math.atan2(ay, ax) : this.rng.next() * Math.PI * 2;
-        const r = this.R * 0.95;
-        this.wells.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, t: 0, dur: 2.6, r: 150 + 25 * this.wellLevel });
+        const r = this.R * 1.1;
+        this.wells.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, t: 0, dur: 2.6, r: 190 + 30 * this.wellLevel });
       }
     }
 
@@ -1140,7 +1161,7 @@ export class Sim {
       if (this.sparkCd <= 0) {
         this.sparkCd = 2.4;
         const hops = 3 + 2 * this.sparkLevel;
-        const dmg = 5 + 3 * this.sparkLevel;
+        const dmg = 2 + 2 * this.sparkLevel;
         let fromX = px;
         let fromY = py;
         let range = 300;
@@ -1163,7 +1184,7 @@ export class Sim {
           const tx = this.ex[best];
           const ty = this.ey[best];
           if (this.sparkSegs.length < 400) this.sparkSegs.push(fromX, fromY, tx, ty);
-          this.hitEnemy(best, dmg, tx - fromX, ty - fromY, 120);
+          this.hitEnemy(best, dmg, tx - fromX, ty - fromY, 200);
           fromX = tx;
           fromY = ty;
           range = 130;
@@ -1183,9 +1204,9 @@ export class Sim {
           continue;
         }
         const rad = 90 + 20 * this.mineLevel;
-        const dmg = 8 + 6 * this.mineLevel;
+        const dmg = 3 + 2 * this.mineLevel;
         for (const j of this.queryNear(mn.x, mn.y, rad).slice()) {
-          this.hitEnemy(j, dmg, this.ex[j] - mn.x, this.ey[j] - mn.y, 440);
+          this.hitEnemy(j, dmg, this.ex[j] - mn.x, this.ey[j] - mn.y, 640);
         }
         if (this.blasts.length < 90) this.blasts.push(mn.x, mn.y, rad);
       }
@@ -1224,7 +1245,7 @@ export class Sim {
           const ux = (this.ex[best] - px) / d;
           const uy = (this.ey[best] - py) / d;
           const L = 460;
-          const dmg = 10 + 8 * this.lanceLevel;
+          const dmg = 4 + 4 * this.lanceLevel;
           const hits: number[] = [];
           for (let i = 0; i < MAX_ENEMIES; i++) {
             if (!this.ealive[i]) continue;
@@ -1235,7 +1256,7 @@ export class Sim {
             const perp = Math.abs(rx * uy - ry * ux);
             if (perp < 10 + KINDS[this.ekind[i]].radius) hits.push(i);
           }
-          for (const j of hits) this.hitEnemy(j, dmg, ux, uy, 340);
+          for (const j of hits) this.hitEnemy(j, dmg, ux, uy, 520);
           if (this.lanceSegs.length < 40) this.lanceSegs.push(px, py, px + ux * L, py + uy * L);
         }
       }
