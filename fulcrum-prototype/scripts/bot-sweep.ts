@@ -18,6 +18,7 @@ import { fork } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Sim, KINDS, MAX_ENEMIES, FIXED_DT, KindDef, Input } from '../src/sim/sim';
 import { Rng } from '../src/sim/rng';
+import { CARDS, CARD_BY_ID, CardDef } from '../src/sim/rules';
 
 // ============================================================== config
 
@@ -34,6 +35,29 @@ export interface Config {
     /** 0..1: with probability spawnUphill * (tilt/maxTilt), spawn within +-70 deg of the UPHILL rim */
     spawnUphill?: number;
   };
+  /** run-start state (maxed / forced-card audits) */
+  start?: {
+    /** jump the clock to this time before the first step (horde scaling + spawn rate follow) */
+    time?: number;
+    /** apply every card to max at start (Sim.maxOutCards) */
+    maxOut?: boolean;
+    /** with maxOut: set level/xpNeed to what holding every card implies (default in audit) */
+    realLevel?: boolean;
+    /** card id -> level to apply at start */
+    force?: Record<string, number>;
+  };
+  /** card ids (or kinds: 'weapon','gear','rule','cursed') never picked on level-up */
+  ban?: string[];
+}
+
+/** Picks a level-up card honouring cfg.ban (re-rolls; falls back to MEND). */
+function pickCard(s: Sim, rng: Rng, ban?: string[]): void {
+  const ok = (c: CardDef) => !ban || (!ban.includes(c.id) && !ban.includes(c.kind));
+  let ch = s.pendingChoices!.filter(ok);
+  for (let k = 0; k < 20 && !ch.length; k++) ch = s.rollChoices().filter(ok);
+  if (!ch.length) ch = [CARD_BY_ID.mend];
+  s.pendingChoices = [ch[rng.int(ch.length)]];
+  s.choose(0);
 }
 
 /** Sim with harness-only behaviour mods (prototypes of recommended src changes). */
@@ -335,6 +359,17 @@ export interface RunResult {
   maxLvlJump3s: number; // most levels gained inside a 3 s window (XP dump size)
   dmgPerMin: number; // HP lost per minute survived
   ms: number;
+  /** time survived after cfg.start.time */
+  survived: number;
+  obByKind: number[];
+  killByKind: number[];
+  spawnByKind: number[];
+  /** charger overboards that happened while lunging (estate 2) */
+  lungeOB: number;
+  /** HP lost by source: 'orb' or contact kind index */
+  dmgBySrc: Record<string, number>;
+  /** first non-finite state seen (empty = none) */
+  nan: string;
 }
 
 /** react: policy is re-evaluated every `react` steps and its input held in between (1 = superhuman 60 Hz; 8 ~ 133 ms human-ish reaction). */
@@ -343,6 +378,40 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
   try {
     if (cfg.kinds) for (const [k, v] of Object.entries(cfg.kinds)) Object.assign(KINDS[+k], v);
     const s = new SimX(seed);
+    const startT = cfg.start?.time ?? 0;
+    if (startT) s.time = startT;
+    if (cfg.start?.maxOut) {
+      s.maxOutCards();
+      // a real run that holds every card has taken one level per card: start at that
+      // level so post-max levels (MEND heals) cost what they would in play
+      if (cfg.start.realLevel) {
+        s.level = 1 + CARDS.reduce((n, c) => n + c.max, 0);
+        s.xpNeed = Math.floor(8 + s.level * 5 + s.level ** 2);
+      }
+    }
+    if (cfg.start?.force) for (const [id, n] of Object.entries(cfg.start.force)) for (let k = 0; k < n; k++) s.applyCard(id);
+    s.hp = s.maxHp;
+    // damage attribution: orb vs contact (contact kind inferred from the raw amount)
+    const dmgBySrc: Record<string, number> = {};
+    let inOrbs = false;
+    const anyS = s as any;
+    const origOrbs = anyS.updateOrbs, origDmg = anyS.damagePlayer;
+    anyS.updateOrbs = function (dt: number) { inOrbs = true; try { origOrbs.call(this, dt); } finally { inOrbs = false; } };
+    anyS.damagePlayer = function (amount: number) {
+      const hp0 = this.hp;
+      origDmg.call(this, amount);
+      const lost = hp0 - this.hp;
+      if (lost <= 0) return;
+      let src = 'orb';
+      if (!inOrbs) {
+        let bk = -1, be = 1e9;
+        KINDS.forEach((kd, k) => { for (const m of k === 5 ? [1, 1.3] : [1]) { const e = Math.abs(kd.dmg * m - amount); if (e < be) { be = e; bk = k; } } });
+        src = bk === 5 && amount > KINDS[5].dmg * 1.15 ? '5L' : String(bk);
+      }
+      dmgBySrc[src] = (dmgBySrc[src] ?? 0) + lost;
+    };
+    const obByKind = new Array(KINDS.length).fill(0), killByKind = new Array(KINDS.length).fill(0), spawnByKind = new Array(KINDS.length).fill(0);
+    let lungeOB = 0, nan = '';
     if (cfg.mods?.spawnR) s.spawnR = cfg.mods.spawnR;
     if (cfg.mods?.spawnUphill) s.spawnUphill = cfg.mods.spawnUphill;
     if (cfg.sim) {
@@ -365,7 +434,7 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
         // returns [] and the sim soft-locks (step() refuses to run while
         // pendingChoices is non-null, choose() can't clear an empty list).
         if (s.pendingChoices.length === 0) { s.pendingChoices = null; s.levelQueue = 0; softlocks++; break; }
-        s.choose(pickRng.int(s.pendingChoices.length));
+        pickCard(s, pickRng, cfg.ban);
       }
       if (steps % react === 0 || !held) held = policy(s, scan(s));
       else held = { mx: held.mx, my: held.my, dash: false }; // a dash press is a single decision, not held
@@ -380,8 +449,13 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
       for (let i = 0; i < MAX_ENEMIES; i++) {
         const was = prevAlive[i], now = s.ealive[i];
         if (was === now) continue;
-        if (now) bornAt[i] = s.time;
-        else if (s.ex[i] * s.ex[i] + s.ey[i] * s.ey[i] > R2 && s.time - bornAt[i] < 1.5) freshFalls++;
+        if (now) { bornAt[i] = s.time; spawnByKind[s.ekind[i]]++; continue; }
+        const k = s.ekind[i];
+        if (s.ex[i] * s.ex[i] + s.ey[i] * s.ey[i] > R2) {
+          obByKind[k]++;
+          if (k === 5 && s.estate[i] === 2) lungeOB++;
+          if (s.time - bornAt[i] < 1.5) freshFalls++;
+        } else killByKind[k]++;
       }
       if (steps % 60 === 0) {
         lvlBySec.push(s.level);
@@ -393,6 +467,10 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
       if (onLedge && !wasLedge) ledgeEvents++;
       if (!onLedge && wasLedge && !s.over) ledgeRescues++;
       wasLedge = onLedge;
+      if (!nan && steps % 30 === 0) {
+        if (!Number.isFinite(s.px + s.py + s.pvx + s.pvy + s.hp + s.tiltX + s.tiltY + s.comX + s.comY)) nan = `player/tilt @${s.time.toFixed(1)}`;
+        else for (let i = 0; i < MAX_ENEMIES; i++) if (s.ealive[i] && !Number.isFinite(s.ex[i] + s.ey[i] + s.evx[i] + s.evy[i] + s.ehp[i])) { nan = `enemy ${i} kind ${s.ekind[i]} @${s.time.toFixed(1)}`; break; }
+      }
     }
     const st = s.stats;
     const tot = st.xpFromOverboard + st.xpFromKills;
@@ -406,6 +484,7 @@ export function runOne(cfg: Config, policyName: string, seed: number, tmax = 600
       freshFallShare: st.overboard > 0 ? freshFalls / st.overboard : 0, maxLvlJump3s,
       dmgPerMin: dmgTaken / Math.max(s.time / 60, 1e-6),
       ms: performance.now() - t0,
+      survived: s.time - startT, obByKind, killByKind, spawnByKind, lungeOB, dmgBySrc, nan,
     };
   } finally {
     KINDS.forEach((k, i) => Object.assign(k, kSnap[i]));
@@ -553,7 +632,7 @@ export function configFromArgs(a: Record<string, string>): Config {
     cfg.kinds = {};
     for (const kv of a.kind.split(',')) {
       const [lhs, v] = kv.split('='); const [ki, f] = lhs.split('.');
-      (cfg.kinds[+ki] ??= {} as any)[f as keyof KindDef] = +v;
+      ((cfg.kinds[+ki] ??= {}) as Record<string, number>)[f] = +v;
     }
   }
   if (a.spawnR || a.spawnUphill) cfg.mods = { spawnR: +(a.spawnR ?? 0), spawnUphill: +(a.spawnUphill ?? 0) };

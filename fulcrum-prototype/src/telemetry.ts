@@ -20,6 +20,7 @@ export interface RunRecord {
   overboardXpShare: number; // 0..1
   maxBurst: number;
   cards: string[];
+  autoPicks?: number; // level-up cards chosen by the 5s timer
   fault?: Fault;
 }
 

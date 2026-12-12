@@ -13,6 +13,7 @@
   --amber: #ffb547;
   --green: #5cffb0;
   --violet: #b07cff;
+  --blue: #7aa7ff;
   --sans: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --r: 10px;
@@ -67,6 +68,7 @@ html, body {
 .chip.rule { border-color: rgba(255, 181, 71, 0.55); color: var(--amber); }
 .chip.cursed { border-color: rgba(255, 77, 109, 0.6); color: var(--danger); }
 .chip.gear { border-color: rgba(76, 242, 255, 0.35); color: #a9f7ff; }
+.chip.weapon { border-color: rgba(122, 167, 255, 0.6); color: var(--blue); }
 .chip .n { opacity: 0.6; margin-left: 4px; }
 
 .xp { position: absolute; left: 24px; right: 24px; bottom: 18px; }
@@ -120,16 +122,41 @@ html, body {
 .card:hover, .card:focus-visible { transform: translateY(-4px); outline: none; }
 .card.rule:hover, .card.rule:focus-visible { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 18px 40px rgba(255, 181, 71, 0.12); }
 .card.cursed:hover, .card.cursed:focus-visible { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger), 0 18px 40px rgba(255, 77, 109, 0.14); }
+.card.weapon:hover, .card.weapon:focus-visible { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), 0 18px 40px rgba(122, 167, 255, 0.14); }
 .card.gear:hover, .card.gear:focus-visible { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 18px 40px rgba(76, 242, 255, 0.1); }
 .card-top { display: flex; justify-content: space-between; align-items: center; }
 .card-kind { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.18em; }
 .card.rule .card-kind { color: var(--amber); }
 .card.cursed .card-kind { color: var(--danger); }
 .card.gear .card-kind { color: var(--cyan); }
+.card.weapon .card-kind { color: var(--blue); }
+.card.weapon { border-color: rgba(122, 167, 255, 0.45); }
 .card-key { font-family: var(--mono); font-size: 11px; color: var(--faint); border: 1px solid var(--line-strong); border-radius: 5px; padding: 1px 6px; }
 .card-name { font-family: var(--mono); font-size: 17px; font-weight: 800; letter-spacing: 0.02em; line-height: 1.25; }
 .card-desc { font-size: 14px; line-height: 1.55; color: #c3c9e2; }
 .card-stack { margin-top: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+
+/* weapon list (HUD, left) */
+.weapons { margin-top: 14px; display: flex; flex-direction: column; gap: 5px; }
+.wpn { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--blue); }
+.pips { display: inline-flex; gap: 3px; }
+.pips i { width: 10px; height: 4px; border-radius: 1px; background: #1c2340; }
+.pips i.on { background: var(--blue); }
+.gear-count { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 2px; }
+
+/* pause: current build */
+.build { display: flex; gap: 18px; text-align: left; margin: 0 0 24px; flex-wrap: wrap; justify-content: center; max-width: 760px; }
+.build-col { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+.build-h { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+
+/* auto-pick countdown */
+.auto-timer { width: min(740px, 90vw); margin: 22px auto 0; }
+.auto-bar { height: 4px; border-radius: 2px; background: #151a2e; overflow: hidden; }
+.auto-bar > i { display: block; height: 100%; background: var(--muted); transform-origin: left; }
+.auto-label { margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.auto-timer.urgent .auto-bar > i { background: var(--danger); }
+.auto-timer.urgent .auto-label { color: var(--danger); }
+.card.auto-picked { border-color: var(--text); }
 
 /* result */
 .result { width: min(520px, 92vw); }
