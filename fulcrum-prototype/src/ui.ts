@@ -20,7 +20,7 @@ const fmtTime = (t: number) => {
 const KIND_LABEL: Record<string, string> = { weapon: 'WEAPON', rule: 'GLOBAL RULE', cursed: 'CURSED RULE', gear: 'GEAR' };
 
 /** Seconds before a level-up card is chosen for you. */
-export const AUTO_PICK_SECONDS = 5;
+export const AUTO_PICK_SECONDS = 10;
 
 export class UI {
   private root = document.getElementById('ui')!;
@@ -215,7 +215,7 @@ export class UI {
       const left = Math.max(0, total - (performance.now() - start));
       fill.style.transform = `scaleX(${left / total})`;
       label.textContent = `${(left / 1000).toFixed(1)}초 후 무작위 선택`;
-      timer.classList.toggle('urgent', left < 1500);
+      timer.classList.toggle('urgent', left < 3000);
       if (left <= 0) {
         const i = Math.floor(Math.random() * choices.length);
         buttons[i]?.classList.add('auto-picked');
