@@ -1,6 +1,12 @@
 // DOM screens layered over the canvas: title, result (with upgrades + survey), odds sheet.
 import { FAMS, GRADES, SUMMON_ODDS } from './data';
 import { Save, UPGRADES, upgradeCost } from './meta';
+import { spriteUrl } from './assets';
+
+const img = (key: string, cls = '') => {
+  const u = spriteUrl(key);
+  return u ? `<img class="${cls}" src="${u}" alt="" draggable="false">` : '';
+};
 
 const FAVOURITES = [
   { id: 'reveal', label: '소환 결과가 공개될 때' },
@@ -54,7 +60,7 @@ export class UI {
       </button>`;
     };
     return `<div class="book">
-      <div class="book-head"><span>레시피북</span><span class="stars">★ ${save.stars}</span></div>
+      <div class="book-head"><span class="ribbon">레시피북</span><span class="stars">★ ${save.stars}</span></div>
       ${row('atk', save.atkLv)}${row('sugar', save.sugarLv)}
     </div>`;
   }
@@ -62,6 +68,7 @@ export class UI {
   showTitle(save: Save, h: { onStart: () => void; onUpgrade: (k: 'atk' | 'sugar') => void; onOdds: () => void; onCopy: () => Promise<boolean> }) {
     const el = this.mount(`
       <div class="screen title">
+        <div class="hero">${img('fam1', 'h1')}${img('fam0', 'h2')}${img('fam2', 'h3')}${img('fam3', 'h4')}</div>
         <div class="logo-wrap">
           <div class="logo-sub">달콤 랜덤 디펜스</div>
           <h1 class="logo">말랑 디저트<br/>수비대</h1>
@@ -86,6 +93,7 @@ export class UI {
     const best = GRADES[r.bestGrade];
     const el = this.mount(`
       <div class="screen result ${r.won ? 'won' : 'lost'}">
+        <div class="res-hero">${r.won ? img('fam0', 'rh') + img('deco3', 'rc') : img('ant', 'rh')}</div>
         <div class="res-title">${r.won ? '진열장을 지켰어요!' : '진열장이 털렸어요…'}</div>
         <div class="res-sub">${r.won ? '모든 웨이브 클리어' : `WAVE ${r.wave}까지 버텼어요`}</div>
         <div class="grid">

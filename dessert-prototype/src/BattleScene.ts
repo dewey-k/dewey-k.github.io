@@ -5,6 +5,9 @@ import {
   BOSS_WAVES, CELL, COLS, ENEMY_LIMIT, FAMS, Fam, GRADES, GRID_X, GRID_Y, H, PATH, ROWS, SLOTS, W, WAVES, WAVE_TIME, slotPos,
 } from './data';
 import { sfx, unlockAudio, vibrate, isMuted, setMuted } from './sfx';
+import { OUTLINE, OUTLINE_CSS, candy, candyCircle, fitH, label } from './kit';
+
+import { spriteEntries } from './assets';
 
 export interface RunResult {
   won: boolean;
@@ -29,6 +32,7 @@ interface UnitView {
   aura: Phaser.GameObjects.Image;
   revealing: boolean;
   bob: number;
+  bs: number; // base scale of the body sprite
 }
 
 interface EnemyView {
@@ -37,9 +41,10 @@ interface EnemyView {
   flash: number;
   squash: number;
   facing: number;
+  base: number;
 }
 
-const FONT = 'Jua, "Pretendard Variable", sans-serif';
+import { FONT } from './kit';
 const STEP = 1 / 60;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
@@ -54,6 +59,7 @@ export class BattleScene extends Phaser.Scene {
   private ended = false;
 
   private units: (UnitView | null)[] = [];
+  private plates: Phaser.GameObjects.Image[] = [];
   private enemies = new Map<number, EnemyView>();
   private shots = new Map<number, Phaser.GameObjects.Image>();
   private dmgTexts: Phaser.GameObjects.Text[] = [];
@@ -96,6 +102,7 @@ export class BattleScene extends Phaser.Scene {
     this.juice = d.juice;
     this.b = new Battle({ seed: d.seed, atkMul: d.atkMul, bonusSugar: d.bonusSugar });
     this.units = new Array(SLOTS).fill(null);
+    this.plates = [];
     this.enemies.clear();
     this.shots.clear();
     this.dmgTexts = [];
@@ -111,8 +118,12 @@ export class BattleScene extends Phaser.Scene {
     this.shownArmed = -2;
   }
 
+  preload() {
+    for (const { key, url } of spriteEntries()) if (!this.textures.exists(key)) this.load.image(key, url);
+  }
+
   create() {
-    if (!this.textures.exists('fam0')) makeTextures(this);
+    makeTextures(this);
     this.shownSugar = this.b.sugar;
     this.shownPower = 0;
     this.drawBackground();
@@ -122,7 +133,7 @@ export class BattleScene extends Phaser.Scene {
     this.dim = this.add.rectangle(W / 2, H / 2, W, H, 0x1a0b24, 0).setDepth(40);
     this.vignette = this.add.graphics().setDepth(39);
     this.toastText = this.add
-      .text(W / 2, GRID_Y + (ROWS * CELL) / 2, '', { fontFamily: FONT, fontSize: '52px', color: '#ffffff', stroke: '#c23656', strokeThickness: 10 })
+      .text(W / 2, GRID_Y + (ROWS * CELL) / 2, '', { fontFamily: FONT, fontSize: '50px', color: '#ffffff', stroke: OUTLINE_CSS, strokeThickness: 11 })
       .setOrigin(0.5)
       .setDepth(60)
       .setAlpha(0);
@@ -138,64 +149,96 @@ export class BattleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ scenery
   private drawBackground() {
-    const g = this.add.graphics().setDepth(0);
-    // warm pastel gradient
-    const top = Phaser.Display.Color.ValueToColor(0xffe9ef);
-    const bot = Phaser.Display.Color.ValueToColor(0xfff6e4);
-    for (let i = 0; i < 48; i++) {
-      const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, bot, 47, i);
+    // everything static is drawn once and baked into a texture: a live Graphics with hundreds of
+    // shapes is re-tessellated every frame and tanked the frame rate on low-end GPUs
+    if (this.textures.exists('bg')) this.textures.remove('bg');
+    const g = this.make.graphics({}, false);
+    const top = Phaser.Display.Color.ValueToColor(0xffc4d6);
+    const bot = Phaser.Display.Color.ValueToColor(0xffe8d2);
+    for (let i = 0; i < 64; i++) {
+      const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, bot, 63, i);
       g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
-      g.fillRect(0, (H / 48) * i, W, H / 48 + 1);
+      g.fillRect(0, (H / 64) * i, W, H / 64 + 1);
     }
-    // polka dots
-    g.fillStyle(0xffffff, 0.5);
-    for (let y = 30; y < H; y += 90) for (let x = (y / 90) % 2 ? 45 : 0; x < W; x += 90) g.fillCircle(x, y, 7);
-
-    // shop counter (the board) with a gingham cloth
-    const bx = PATH.x0 - 52;
-    const by = PATH.y0 - 52;
-    const bw = PATH.x1 - PATH.x0 + 104;
-    const bh = PATH.y1 - PATH.y0 + 104;
-    g.fillStyle(0xd88aa0, 0.35);
-    g.fillRoundedRect(bx + 6, by + 16, bw, bh, 48);
-    g.fillStyle(0xfff9f3, 1);
-    g.fillRoundedRect(bx, by, bw, bh, 48);
-    // biscuit road
-    g.lineStyle(92, 0xf3c98b, 1);
-    g.strokeRoundedRect(PATH.x0, PATH.y0, PATH.x1 - PATH.x0, PATH.y1 - PATH.y0, 22);
-    g.lineStyle(74, 0xf8dba8, 1);
-    g.strokeRoundedRect(PATH.x0, PATH.y0, PATH.x1 - PATH.x0, PATH.y1 - PATH.y0, 22);
-    g.fillStyle(0xe7b16e, 1);
-    const per = (PATH.x1 - PATH.x0) / 9;
-    for (let i = 0; i <= 9; i++) {
-      for (const y of [PATH.y0, PATH.y1]) g.fillCircle(PATH.x0 + i * per, y, 4);
+    // wallpaper: soft stripes + tiny hearts
+    g.fillStyle(0xffffff, 0.16);
+    for (let x = -30; x < W; x += 120) g.fillRect(x, 0, 60, H);
+    g.fillStyle(0xffffff, 0.35);
+    for (let y = 40; y < H; y += 120) for (let x = (y / 120) % 2 ? 90 : 30; x < W; x += 120) {
+      g.fillCircle(x - 6, y, 7);
+      g.fillCircle(x + 6, y, 7);
+      g.fillTriangle(x - 13, y + 3, x + 13, y + 3, x, y + 17);
     }
-    const perY = (PATH.y1 - PATH.y0) / 9;
-    for (let i = 0; i <= 9; i++) for (const x of [PATH.x0, PATH.x1]) g.fillCircle(x, PATH.y0 + i * perY, 4);
 
-    // gingham inside
-    const ix = GRID_X - 18;
-    const iy = GRID_Y - 18;
-    const iw = COLS * CELL + 36;
-    const ih = ROWS * CELL + 36;
-    g.fillStyle(0xffeef2, 1);
-    g.fillRoundedRect(ix, iy, iw, ih, 26);
-    g.fillStyle(0xffc7d6, 0.45);
-    for (let c = 0; c < COLS * 2; c++) g.fillRect(GRID_X + c * (CELL / 2), iy, CELL / 4, ih);
-    for (let r = 0; r < ROWS * 2; r++) g.fillRect(ix, GRID_Y + r * (CELL / 2), iw, CELL / 4);
-    g.lineStyle(6, 0xffffff, 1);
-    g.strokeRoundedRect(ix, iy, iw, ih, 26);
+    this.drawAwning(g, 318);
 
-    // enemy entrance: little mouse hole at the start of the loop
-    g.fillStyle(0x6a3a4c, 1);
-    g.fillEllipse(PATH.x0, PATH.y0, 70, 54);
-    g.fillStyle(0x3a1f2c, 1);
-    g.fillEllipse(PATH.x0, PATH.y0 + 4, 54, 40);
+    // wooden counter (the board)
+    const bx = PATH.x0 - 58;
+    const by = PATH.y0 - 58;
+    const bw = PATH.x1 - PATH.x0 + 116;
+    const bh = PATH.y1 - PATH.y0 + 116;
+    candy(g, bx, by, bw, bh, 60, { fill: 0xe7a96f, lip: 0xb06d3c, hi: 0.18, lipH: 20, stroke: 7 });
+    g.lineStyle(4, 0xd08f55, 0.55);
+    for (let i = 1; i < 9; i++) {
+      const y = by + (bh / 9) * i;
+      g.lineBetween(bx + 30, y, bx + 90 + (i % 3) * 30, y);
+      g.lineBetween(bx + bw - 30, y + 20, bx + bw - 100 - (i % 2) * 40, y + 20);
+    }
+    // cookie road
+    const rw = PATH.x1 - PATH.x0;
+    const rh = PATH.y1 - PATH.y0;
+    g.lineStyle(100, OUTLINE, 1);
+    g.strokeRoundedRect(PATH.x0, PATH.y0, rw, rh, 34);
+    g.lineStyle(88, 0xf1bf7c, 1);
+    g.strokeRoundedRect(PATH.x0, PATH.y0, rw, rh, 34);
+    g.lineStyle(66, 0xffdca3, 1);
+    g.strokeRoundedRect(PATH.x0, PATH.y0, rw, rh, 34);
+    g.fillStyle(0xe2a564, 1);
+    for (let i = 0; i <= 10; i++) for (const y of [PATH.y0 - 14, PATH.y1 + 14]) g.fillCircle(PATH.x0 + (rw / 10) * i + (y > PATH.y0 ? 18 : 0), y, 5);
+    for (let i = 0; i <= 8; i++) for (const x of [PATH.x0 - 14, PATH.x1 + 14]) g.fillCircle(x, PATH.y0 + (rh / 8) * i + (x > PATH.x0 ? 18 : 0), 5);
 
+    // gingham cloth
+    const ix = GRID_X - 20;
+    const iy = GRID_Y - 20;
+    const iw = COLS * CELL + 40;
+    const ih = ROWS * CELL + 40;
+    candy(g, ix, iy, iw, ih, 30, { fill: 0xfff4f7, lip: 0xf0c3d1, hi: 0, stroke: 6, lipH: 8 });
+    g.fillStyle(0xff9fbb, 0.22);
+    for (let c = 0; c < COLS * 2; c++) g.fillRect(GRID_X + c * (CELL / 2), iy + 4, CELL / 4, ih - 8);
+    for (let r = 0; r < ROWS * 2; r++) g.fillRect(ix + 4, GRID_Y + r * (CELL / 2), iw - 8, CELL / 4);
+
+    // mouse hole where the thieves come in
+    g.fillStyle(OUTLINE, 1);
+    g.fillEllipse(PATH.x0, PATH.y0 - 4, 96, 80);
+    g.fillStyle(0x2a141c, 1);
+    g.fillEllipse(PATH.x0, PATH.y0, 76, 62);
+
+    g.generateTexture('bg', W, H);
+    g.destroy();
+    this.add.image(0, 0, 'bg').setOrigin(0).setDepth(0);
     for (let s = 0; s < SLOTS; s++) {
       const p = slotPos(s);
-      this.add.image(p.x, p.y + 8, 'plate').setDepth(1).setAlpha(0.95);
+      this.plates.push(this.add.image(p.x, p.y + 30, 'plate').setDepth(1));
     }
+  }
+
+  private drawAwning(g: Phaser.GameObjects.Graphics, y: number) {
+    const band = 90;
+    const h = 92;
+    g.fillStyle(OUTLINE, 1);
+    g.fillRect(0, y - 6, W, h + 12);
+    for (let i = 0, x = 0; x < W; i++, x += band) {
+      const col = i % 2 ? 0xfffafb : 0xff6f91;
+      g.fillStyle(OUTLINE, 1);
+      g.fillCircle(x + band / 2, y + h, band / 2 + 6);
+      g.fillStyle(col, 1);
+      g.fillRect(x, y, band, h);
+      g.fillCircle(x + band / 2, y + h, band / 2);
+    }
+    g.fillStyle(0xffffff, 0.25);
+    g.fillRect(0, y + 8, W, 18);
+    // rod
+    candy(g, 10, y - 30, W - 20, 26, 13, { fill: 0xb06d3c, lip: 0x7a4422, hi: 0.3, lipH: 6, stroke: 5 });
   }
 
   private makeEmitters() {
@@ -224,23 +267,23 @@ export class BattleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ HUD
   private makeHud() {
-    const panel = this.add.graphics().setDepth(20);
-    panel.fillStyle(0xffffff, 0.92);
-    panel.fillRoundedRect(40, 40, W - 80, 300, 44);
-    panel.lineStyle(6, 0xffd0dc, 1);
-    panel.strokeRoundedRect(40, 40, W - 80, 300, 44);
+    const g = this.add.graphics().setDepth(20);
+    // sugar pill
+    candy(g, 40, 56, 300, 84, 42, { fill: 0xffffff, lip: 0xf0c3d1, lipH: 10 });
+    this.sugarIcon = this.add.image(70, 96, 'sugar').setDepth(21);
+    fitH(this.sugarIcon, 96);
+    this.sugarText = this.add.text(316, 98, '', { fontFamily: FONT, fontSize: '54px', color: OUTLINE_CSS }).setOrigin(1, 0.5).setDepth(21);
 
-    this.waveText = this.add.text(90, 72, '', { fontFamily: FONT, fontSize: '64px', color: '#c23656' }).setDepth(21);
-    const wb = this.add.rectangle(90, 156, 470, 14, 0xffe0e8).setOrigin(0, 0.5).setDepth(21);
-    this.waveBar = this.add.rectangle(90, 156, 470, 14, 0xff7a98).setOrigin(0, 0.5).setDepth(21);
-    void wb;
-
-    // sugar
-    this.sugarIcon = this.add.image(660, 108, 'sugar').setScale(1.6).setDepth(21);
-    this.sugarText = this.add.text(700, 72, '', { fontFamily: FONT, fontSize: '64px', color: '#5a3a4a' }).setDepth(21);
+    // wave ribbon
+    candy(g, 370, 44, 420, 108, 54, { fill: 0xff6f91, lip: 0xc23656, lipH: 12 });
+    g.fillStyle(0xc23656, 1);
+    g.fillRoundedRect(412, 120, 336, 16, 8);
+    this.waveText = label(this, 580, 92, '', 56).setOrigin(0.5).setDepth(21);
+    this.waveBar = this.add.rectangle(412, 128, 336, 16, 0xffe08a).setOrigin(0, 0.5).setDepth(21);
 
     // mute
-    const mute = this.add.text(W - 96, 70, isMuted() ? '🔇' : '🔊', { fontSize: '52px' }).setOrigin(0.5, 0).setDepth(21).setInteractive({ useHandCursor: true });
+    candyCircle(g, W - 92, 96, 44, { fill: 0xffffff, lip: 0xf0c3d1 });
+    const mute = this.add.text(W - 92, 94, isMuted() ? '🔇' : '🔊', { fontSize: '46px' }).setOrigin(0.5).setDepth(21).setInteractive({ useHandCursor: true });
     mute.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       setMuted(!isMuted());
@@ -248,47 +291,52 @@ export class BattleScene extends Phaser.Scene {
     });
 
     // enemy pressure gauge
-    this.add.text(90, 196, '몰려온 적', { fontFamily: FONT, fontSize: '36px', color: '#8a6a7a' }).setDepth(21);
-    const gx = 90;
-    const gw = W - 180;
-    const gy = 270;
-    this.add.rectangle(gx, gy, gw, 46, 0xf4e6ec).setOrigin(0, 0.5).setDepth(21);
-    this.gaugeFill = this.add.rectangle(gx, gy, gw, 46, 0x7fe0c4).setOrigin(0, 0.5).setDepth(21);
-    this.gaugeText = this.add.text(gx + gw - 12, gy, '', { fontFamily: FONT, fontSize: '36px', color: '#5a3a4a' }).setOrigin(1, 0.5).setDepth(22);
-    this.powerText = this.add.text(W - 90, 196, '', { fontFamily: FONT, fontSize: '36px', color: '#8a6a7a' }).setOrigin(1, 0).setDepth(21);
+    const gx = 110;
+    const gw = W - 150;
+    const gy = 218;
+    g.fillStyle(OUTLINE, 1);
+    g.fillRoundedRect(gx - 7, gy - 41, gw + 14, 82 + 8, 41);
+    g.fillStyle(0xffe3ea, 1);
+    g.fillRoundedRect(gx, gy - 34, gw, 68, 34);
+    this.gaugeFill = this.add.rectangle(gx + 4, gy, gw - 8, 58, 0x7fe0c4).setOrigin(0, 0.5).setDepth(21);
+    const shine = this.add.rectangle(gx + 20, gy - 14, gw - 40, 10, 0xffffff, 0.35).setOrigin(0, 0.5).setDepth(22);
+    void shine;
+    const ant = this.add.image(gx - 6, gy + 2, 'ant').setDepth(22);
+    fitH(ant, 118);
+    this.gaugeText = label(this, gx + gw / 2 + 30, gy, '', 40).setOrigin(0.5).setDepth(22);
+    this.powerText = label(this, W - 44, 288, '', 38, '#fff6c2').setOrigin(1, 0.5).setDepth(21);
 
     // boss bar (hidden until a boss walks in)
-    this.bossBar = this.add.container(W / 2, 412).setDepth(21).setVisible(false);
-    const bbg = this.add.graphics();
-    bbg.fillStyle(0x3a1f2c, 0.9);
-    bbg.fillRoundedRect(-420, -40, 840, 80, 40);
-    const bTrack = this.add.rectangle(-300, 0, 680, 30, 0x6e1c3c).setOrigin(0, 0.5);
-    this.bossFill = this.add.rectangle(-300, 0, 680, 30, 0xff5c7a).setOrigin(0, 0.5);
-    const bIcon = this.add.image(-360, 0, 'boss').setScale(0.42);
-    this.bossBar.add([bbg, bTrack, this.bossFill, bIcon]);
+    this.bossBar = this.add.container(W / 2, 424).setDepth(23).setVisible(false);
+    const bg = this.add.graphics();
+    candy(bg, -440, -46, 880, 92, 46, { fill: 0x3a1f2c, lip: 0x1e0f17, hi: 0.08, lipH: 8 });
+    const bTrack = this.add.rectangle(-300, 0, 700, 36, 0x6e1c3c).setOrigin(0, 0.5);
+    this.bossFill = this.add.rectangle(-300, 0, 700, 36, 0xff5c7a).setOrigin(0, 0.5);
+    const bIcon = this.add.image(-370, -6, 'boss');
+    fitH(bIcon, 120);
+    this.bossBar.add([bg, bTrack, this.bossFill, bIcon]);
   }
 
   private makeControls() {
     // topping tray
-    const trayY = 1510;
+    const trayY = 1522;
+    this.trayLabel = label(this, W / 2, 1420, '', 36, '#ffffff').setOrigin(0.5).setDepth(21);
     const tg = this.add.graphics().setDepth(20);
-    tg.fillStyle(0xffffff, 0.85);
-    tg.fillRoundedRect(80, trayY - 86, W - 160, 172, 40);
-    this.trayLabel = this.add.text(W / 2, trayY - 124, '', { fontFamily: FONT, fontSize: '36px', color: '#a07888' }).setOrigin(0.5).setDepth(20);
+    candy(tg, 70, trayY - 82, W - 140, 164, 44, { fill: 0xffffff, lip: 0xf0c3d1, hi: 0, lipH: 12 });
     for (let f = 0; f < 4; f++) {
-      const x = 205 + f * 223;
+      const x = 213 + f * 218;
       const c = this.add.container(x, trayY).setDepth(21);
-      const ring = this.add.image(0, 0, 'glow').setScale(1.15).setTint(FAMS[f].color).setAlpha(0);
+      const ring = this.add.image(0, 0, 'glow').setScale(1.2).setTint(FAMS[f].color).setAlpha(0);
       const bg = this.add.graphics();
-      bg.fillStyle(0xfff4f7, 1);
-      bg.fillCircle(0, 0, 66);
-      bg.lineStyle(5, FAMS[f].color, 1);
-      bg.strokeCircle(0, 0, 66);
-      const icon = this.add.image(0, -4, `top${f}`).setScale(1.05);
+      candyCircle(bg, 0, -4, 58, { fill: 0xfff4f7, lip: FAMS[f].dark, stroke: 6, lipH: 8 });
+      const icon = this.add.image(0, -6, `top${f}`);
+      fitH(icon, 84);
       const badge = this.add.graphics();
-      badge.fillStyle(0xc23656, 1);
-      badge.fillCircle(48, -46, 26);
-      const count = this.add.text(48, -47, '0', { fontFamily: FONT, fontSize: '36px', color: '#ffffff' }).setOrigin(0.5);
+      badge.fillStyle(OUTLINE, 1);
+      badge.fillCircle(50, -48, 27);
+      badge.fillStyle(0xff4f6d, 1);
+      badge.fillCircle(50, -48, 22);
+      const count = this.add.text(50, -49, '0', { fontFamily: FONT, fontSize: '34px', color: '#ffffff' }).setOrigin(0.5);
       c.add([ring, bg, icon, badge, count]);
       c.setSize(140, 140).setInteractive({ useHandCursor: true });
       c.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, ev: Phaser.Types.Input.EventData) => {
@@ -298,39 +346,38 @@ export class BattleScene extends Phaser.Scene {
       this.toppingBtns.push({ c, count, ring });
     }
 
-    // summon button
-    const by = 1728;
+    // summon button: the main call to action, candy yellow against the pink room
+    const by = 1735;
     this.summonBtn = this.add.container(W / 2, by).setDepth(21);
-    const sh = this.add.graphics();
-    sh.fillStyle(0xc23656, 1);
-    sh.fillRoundedRect(-300, -88, 600, 190, 95);
-    const face = this.add.graphics();
-    face.fillStyle(0xff6f91, 1);
-    face.fillRoundedRect(-300, -100, 600, 186, 93);
-    face.fillStyle(0xffffff, 0.25);
-    face.fillRoundedRect(-260, -88, 520, 52, 26);
-    const label = this.add.text(-40, -14, '소환', { fontFamily: FONT, fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
-    const icon = this.add.image(108, -10, 'sugar').setScale(1.5);
-    this.summonCost = this.add.text(138, -10, '', { fontFamily: FONT, fontSize: '56px', color: '#ffffff' }).setOrigin(0, 0.5);
-    this.summonBtn.add([sh, face, label, icon, this.summonCost]);
-    this.summonBtn.setSize(600, 200).setInteractive({ useHandCursor: true });
+    const bg = this.add.graphics();
+    candy(bg, -320, -86, 640, 164, 82, { fill: 0xffcf3f, lip: 0xe08f00, hi: 0.45, lipH: 18, stroke: 7 });
+    const lbl = label(this, -70, -6, '소환', 92).setOrigin(0.5);
+    const pill = this.add.graphics();
+    pill.fillStyle(0xb86a00, 0.35);
+    pill.fillRoundedRect(40, -40, 230, 72, 36);
+    const icon = this.add.image(84, -6, 'sugar');
+    fitH(icon, 70);
+    this.summonCost = label(this, 124, -6, '', 50).setOrigin(0, 0.5);
+    this.summonBtn.add([bg, lbl, pill, icon, this.summonCost]);
+    this.summonBtn.setSize(640, 190).setInteractive({ useHandCursor: true });
     this.summonBtn.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       unlockAudio();
-      this.tweens.add({ targets: this.summonBtn, scaleX: 0.93, scaleY: 0.9, duration: 60, yoyo: true, ease: 'Quad.out' });
+      this.tweens.add({ targets: this.summonBtn, scaleX: 0.94, scaleY: 0.9, y: by + 8, duration: 60, yoyo: true, ease: 'Quad.out' });
       this.trySummon();
     });
 
-    const odds = this.add.text(90, 1900, '확률 정보', { fontFamily: FONT, fontSize: '34px', color: '#a07888' }).setOrigin(0, 1).setDepth(21).setInteractive({ useHandCursor: true });
+    // footer
+    const fg = this.add.graphics().setDepth(20);
+    candy(fg, 40, 1858, 196, 50, 25, { fill: 0xffffff, lip: 0xf0c3d1, hi: 0, lipH: 6, stroke: 4 });
+    const odds = this.add.text(138, 1883, '확률 정보', { fontFamily: FONT, fontSize: '30px', color: OUTLINE_CSS }).setOrigin(0.5).setDepth(21).setInteractive({ useHandCursor: true });
     odds.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       this.d.onOdds();
     });
-    if (!this.juice) this.add.text(W - 90, 1900, '연출 OFF (비교용)', { fontFamily: FONT, fontSize: '34px', color: '#a07888' }).setOrigin(1, 1).setDepth(21);
-    this.add.text(W / 2, 1900, '드래그: 같은 요정끼리 합성', { fontFamily: FONT, fontSize: '34px', color: '#a07888' }).setOrigin(0.5, 1).setDepth(21);
+    label(this, W - 44, 1883, this.juice ? '같은 요정끼리 드래그 = 합성' : '연출 OFF (비교용)', 30, '#ffffff').setOrigin(1, 0.5).setDepth(21);
   }
 
-  // ------------------------------------------------------------------ input
   private slotAt(x: number, y: number) {
     const c = Math.floor((x - GRID_X) / CELL);
     const r = Math.floor((y - GRID_Y) / CELL);
@@ -429,7 +476,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private toast(msg: string, color: string, ms: number) {
-    this.toastText.setText(msg).setStroke(color, 10).setAlpha(1).setScale(0.8).setY(GRID_Y + (ROWS * CELL) / 2);
+    this.toastText.setText(msg).setColor(color === '#c23656' ? '#ffffff' : color).setAlpha(1).setScale(0.8).setY(GRID_Y + (ROWS * CELL) / 2);
     this.tweens.killTweensOf(this.toastText);
     this.tweens.add({ targets: this.toastText, scale: 1, duration: 160, ease: 'Back.out' });
     this.tweens.add({ targets: this.toastText, alpha: 0, y: '-=30', delay: ms, duration: 260 });
@@ -465,14 +512,17 @@ export class BattleScene extends Phaser.Scene {
     for (const e of b.enemies) {
       let v = this.enemies.get(e.id);
       if (!v) {
-        const img = this.add.image(e.x, e.y, e.boss ? 'boss' : 'ant').setDepth(e.boss ? 9 : 8).setScale(0);
-        this.tweens.add({ targets: img, scale: e.boss ? 0.85 : 0.9, duration: 220, ease: 'Back.out' });
-        v = { img, boss: e.boss, flash: 0, squash: 0, facing: 1 };
+        const img = this.add.image(e.x, e.y, e.boss ? 'boss' : 'ant').setDepth(e.boss ? 9 : 8);
+        const base = (e.boss ? 200 : 96) / img.height;
+        img.setScale(0);
+        this.tweens.add({ targets: img, scale: base, duration: 220, ease: 'Back.out' });
+        v = { img, boss: e.boss, flash: 0, squash: 0, facing: 1, base };
         this.enemies.set(e.id, v);
       }
       const wob = Math.sin(b.time * 14 + e.id) * 4;
       v.img.setPosition(e.x, e.y - 8 + (v.boss ? 0 : Math.abs(wob)));
       v.img.setAngle(wob * 1.2);
+      v.img.setFlipX(e.y > PATH.y1 - 10 || (e.x < PATH.x0 + 10 && e.y > PATH.y0 + 10));
       if (v.flash > 0) {
         v.flash -= dt;
         if (v.flash <= 0) v.img.clearTint();
@@ -480,8 +530,7 @@ export class BattleScene extends Phaser.Scene {
       else v.img.clearTint();
       if (v.squash > 0) {
         v.squash = Math.max(0, v.squash - dt * 6);
-        const base = v.boss ? 0.85 : 0.9;
-        v.img.setScale(base * (1 + v.squash * 0.25), base * (1 - v.squash * 0.18));
+        v.img.setScale(v.base * (1 + v.squash * 0.25), v.base * (1 - v.squash * 0.18));
       }
     }
     // shots
@@ -509,13 +558,13 @@ export class BattleScene extends Phaser.Scene {
       if (!v || v.revealing || s === this.dragging) continue;
       v.bob += dt * (2.2 + (s % 3) * 0.3);
       v.body.setY(Math.sin(v.bob) * 4 - 6);
-      v.body.setScale(1 + Math.sin(v.bob * 2) * 0.02, 1 - Math.sin(v.bob * 2) * 0.02);
-      if (v.deco) v.deco.setY(v.body.y);
+      v.body.setScale(v.bs * (1 + Math.sin(v.bob * 2) * 0.025), v.bs * (1 - Math.sin(v.bob * 2) * 0.025));
+      if (v.deco) v.deco.setY(v.body.y - 68);
       if (this.b.units[s] && this.b.units[s]!.grade >= 3) v.aura.rotation += dt * 0.8;
     }
 
     // HUD
-    this.waveText.setText(BOSS_WAVES.has(b.wave) ? `WAVE ${b.wave}/${WAVES} · 보스` : `WAVE ${b.wave}/${WAVES}`);
+    this.waveText.setText(BOSS_WAVES.has(b.wave) ? `보스 ${b.wave}/${WAVES}` : `WAVE ${b.wave}/${WAVES}`);
     this.waveBar.scaleX = Math.min(1, b.waveT / WAVE_TIME);
     const pr = b.pressure / ENEMY_LIMIT;
     this.gaugeFill.scaleX = Math.min(1, pr);
@@ -540,7 +589,7 @@ export class BattleScene extends Phaser.Scene {
     this.powerText.setText(`전투력 ${fmt(this.shownPower)}`);
     this.summonCost.setText(`${b.cost}`);
     const canSummon = b.sugar >= b.cost && b.freeSlots > 0;
-    this.summonBtn.setAlpha(canSummon ? 1 : 0.55);
+    this.summonBtn.setAlpha(canSummon ? 1 : 0.6);
 
     // toppings
     for (let f = 0; f < 4; f++) {
@@ -552,7 +601,7 @@ export class BattleScene extends Phaser.Scene {
     if (b.armed !== this.shownArmed && this.trayLabel.active) {
       this.shownArmed = b.armed;
       if (b.armed >= 0) this.trayLabel.setText(`다음 합성: ${FAMS[b.armed].name} 확정!`).setColor('#c23656');
-      else this.trayLabel.setText('토핑을 고르고 합성하면 결과 계열이 고정돼요').setColor('#a07888');
+      else this.trayLabel.setText('토핑을 고르고 합성하면 결과 계열이 고정돼요').setColor('#ffffff');
     }
 
     // boss bar
@@ -579,7 +628,7 @@ export class BattleScene extends Phaser.Scene {
         case 'shot':
           if (this.juice) {
             const v = this.units[e.slot];
-            if (v && !v.revealing) this.tweens.add({ targets: v.body, scaleX: 1.12, scaleY: 0.9, duration: 50, yoyo: true });
+            if (v && !v.revealing && e.slot !== this.dragging) this.tweens.add({ targets: v.c, scaleX: 1.1, scaleY: 0.92, duration: 50, yoyo: true });
           }
           break;
         case 'hit':
@@ -606,14 +655,22 @@ export class BattleScene extends Phaser.Scene {
   private makeUnitView(slot: number, fam: Fam, grade: number): UnitView {
     const p = slotPos(slot);
     const c = this.add.container(p.x, p.y).setDepth(5);
-    const aura = this.add.image(0, 0, grade >= 3 ? 'star' : 'glow').setTint(GRADES[grade].color);
+    const aura = this.add.image(0, -6, 'glow').setTint(GRADES[grade].color);
     if (grade === 0) aura.setAlpha(0);
-    else if (grade < 3) aura.setScale(1.05).setAlpha(0.55);
-    else aura.setScale(4.6).setAlpha(0.45);
-    const body = this.add.image(0, -6, `fam${fam}`).setScale(1);
-    const deco = grade > 0 ? this.add.image(0, -6, `deco${grade}`) : null;
-    c.add(deco ? [aura, body, deco] : [aura, body]);
-    return { c, body, deco, aura, revealing: false, bob: Math.random() * 6 };
+    else aura.setScale(1.0 + grade * 0.12).setAlpha(grade >= 3 ? 0.85 : 0.6);
+    const body = this.add.image(0, -10, `fam${fam}`);
+    fitH(body, 138);
+    const parts: Phaser.GameObjects.GameObject[] = [aura, body];
+    let deco: Phaser.GameObjects.Image | null = null;
+    if (grade >= 3) {
+      deco = this.add.image(0, -78, `deco${grade}`);
+      fitH(deco, grade === 4 ? 66 : 54);
+      parts.push(deco);
+    }
+    if (grade >= 1) parts.push(this.add.image(46, 38, `gem${grade}`));
+    c.add(parts);
+    this.plates[slot]?.setTint(grade === 0 ? 0xffffff : GRADES[grade].color);
+    return { c, body, deco, aura, revealing: false, bob: Math.random() * 6, bs: body.scaleX };
   }
 
   private spawnUnitView(slot: number, fam: Fam, grade: number, merged: boolean) {
@@ -676,10 +733,14 @@ export class BattleScene extends Phaser.Scene {
     }
     this.tweens.add({ targets: rays, rotation: 1.2, duration: 1800 });
     this.tweens.add({ targets: rays, alpha: 0, delay: 1300, duration: 400, onComplete: () => rays.destroy() });
-    const hero = this.add.image(p.x, p.y, `fam${fam}`).setDepth(42).setScale(0.5);
-    const heroDeco = this.add.image(p.x, p.y, `deco${grade}`).setDepth(42).setScale(0.5);
-    this.tweens.add({ targets: [hero, heroDeco], scale: 2.2, x: W / 2, y: GRID_Y + 250, duration: 380, ease: 'Back.out' });
-    this.tweens.add({ targets: [hero, heroDeco], scale: 1, x: p.x, y: p.y - 6, alpha: 0, delay: 1250, duration: 320, onComplete: () => { hero.destroy(); heroDeco.destroy(); } });
+    const hero = this.add.container(p.x, p.y).setDepth(42).setScale(0.4);
+    const hb = this.add.image(0, 0, `fam${fam}`);
+    fitH(hb, 320);
+    const hd = this.add.image(0, -190, `deco${grade}`);
+    fitH(hd, 130);
+    hero.add([hb, hd]);
+    this.tweens.add({ targets: hero, scale: 1, x: W / 2, y: GRID_Y + 300, duration: 380, ease: 'Back.out' });
+    this.tweens.add({ targets: hero, scale: 0.4, x: p.x, y: p.y - 6, alpha: 0, delay: 1250, duration: 320, onComplete: () => hero.destroy() });
     this.banner(grade === 4 ? `신화 ${FAMS[fam].name}!` : `레전더리 ${FAMS[fam].name}!`, GRADES[grade].css, '#4a2a3a', 1.4, 43);
     this.cameras.main.flash(260, (col >> 16) & 255, (col >> 8) & 255, col & 255);
     this.cameras.main.shake(380, 0.008);
@@ -691,6 +752,7 @@ export class BattleScene extends Phaser.Scene {
   private onMerge(from: number, to: number, fam: Fam, grade: number, topping: boolean) {
     const fv = this.units[from];
     this.units[from] = null;
+    this.plates[from]?.setTint(0xffffff);
     const tp = slotPos(to);
     this.comboN = this.comboT > 0 ? this.comboN + 1 : 0;
     this.comboT = 2.2;
@@ -740,7 +802,7 @@ export class BattleScene extends Phaser.Scene {
     let t = this.dmgTexts.find((d) => !d.active);
     if (!t) {
       if (this.dmgTexts.length > 70) return;
-      t = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '40px', color: '#ffffff', stroke: '#4a2a3a', strokeThickness: 8 }).setOrigin(0.5).setDepth(35);
+      t = label(this, 0, 0, '', 40, '#ffffff', OUTLINE_CSS, 9).setOrigin(0.5).setDepth(35);
       this.dmgTexts.push(t);
     }
     const size = crit ? 60 : 34 + grade * 5;
@@ -758,7 +820,7 @@ export class BattleScene extends Phaser.Scene {
     this.enemies.delete(id);
     if (v) {
       if (this.juice) {
-        v.img.setTexture(boss ? 'bossKo' : 'antKo').clearTint();
+        v.img.setTintFill(0xffffff);
         this.tweens.add({ targets: v.img, scale: v.img.scale * 1.35, alpha: 0, angle: 30, duration: boss ? 600 : 180, ease: 'Quad.out', onComplete: () => v.img.destroy() });
       } else v.img.destroy();
     }
@@ -805,9 +867,10 @@ export class BattleScene extends Phaser.Scene {
     const btn = this.toppingBtns[f];
     if (!this.juice) return;
     const icon = this.add.image(W / 2, GRID_Y + 300, `top${f}`).setDepth(45).setScale(0);
-    this.tweens.add({ targets: icon, scale: 2, duration: 260, ease: 'Back.out' });
+    const big = 170 / icon.height;
+    this.tweens.add({ targets: icon, scale: big, duration: 260, ease: 'Back.out' });
     this.tweens.add({
-      targets: icon, x: btn.c.x, y: btn.c.y, scale: 1, delay: 650, duration: 420, ease: 'Quad.in',
+      targets: icon, x: btn.c.x, y: btn.c.y, scale: 84 / icon.height, delay: 650, duration: 420, ease: 'Quad.in',
       onComplete: () => {
         icon.destroy();
         this.tweens.add({ targets: btn.c, scale: 1.25, duration: 120, yoyo: true, ease: 'Quad.out' });
@@ -826,13 +889,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private floatLabel(x: number, y: number, msg: string, color: string, size: number, depth = 50) {
-    const t = this.add.text(x, y, msg, { fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#ffffff', strokeThickness: 10 }).setOrigin(0.5).setDepth(depth).setScale(0.4);
+    const t = label(this, x, y, msg, size, color).setOrigin(0.5).setDepth(depth).setScale(0.4);
     this.tweens.add({ targets: t, scale: 1, duration: 200, ease: 'Back.out' });
     this.tweens.add({ targets: t, y: y - 70, alpha: 0, delay: 650, duration: 380, onComplete: () => t.destroy() });
   }
 
   private banner(msg: string, color: string, stroke: string, scale = 1, depth = 50) {
-    const t = this.add.text(W / 2, GRID_Y + (ROWS * CELL) / 2 - 40, msg, { fontFamily: FONT, fontSize: '110px', color, stroke, strokeThickness: 16 }).setOrigin(0.5).setDepth(depth).setScale(0);
+    const t = label(this, W / 2, GRID_Y + (ROWS * CELL) / 2 - 40, msg, 110, color, stroke === '#4a2a3a' ? OUTLINE_CSS : stroke, 18).setOrigin(0.5).setDepth(depth).setScale(0);
     this.tweens.add({ targets: t, scale, duration: 300, ease: 'Back.out', easeParams: [2.5] });
     this.tweens.add({ targets: t, alpha: 0, scale: scale * 1.1, delay: 900, duration: 300, onComplete: () => t.destroy() });
   }

@@ -55,6 +55,7 @@ function shine(g: G, x: number, y: number, s: number) {
 }
 
 function bake(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void) {
+  if (scene.textures.exists(key)) return; // generated sprite art (or an earlier bake) wins
   const g = scene.make.graphics({}, false);
   draw(g);
   g.generateTexture(key, w, h);
@@ -211,14 +212,27 @@ export function makeTextures(scene: Phaser.Scene) {
   });
 
   // plate under a slot
-  bake(scene, 'plate', 150, 150, (g) => {
-    g.fillStyle(0xe9c9c0, 0.7);
-    g.fillEllipse(75, 112, 128, 40);
+  bake(scene, 'plate', 150, 64, (g) => {
+    g.fillStyle(0x5a2e3a, 1);
+    g.fillEllipse(75, 34, 140, 54);
+    g.fillStyle(0xd9d2d6, 1);
+    g.fillEllipse(75, 36, 130, 44);
     g.fillStyle(0xffffff, 1);
-    g.fillEllipse(75, 106, 124, 38);
-    g.fillStyle(0xfdeee9, 1);
-    g.fillEllipse(75, 104, 92, 24);
+    g.fillEllipse(75, 31, 130, 42);
+    g.fillStyle(0xf1eaee, 1);
+    g.fillEllipse(75, 31, 94, 26);
   });
+  for (let gr = 1; gr <= 4; gr++) {
+    const col = [0, 0x58b4ff, 0xb46bff, 0xffc23a, 0xff5fd2][gr];
+    bake(scene, `gem${gr}`, 52, 52, (g) => {
+      g.fillStyle(0x5a2e3a, 1);
+      g.fillCircle(26, 26, 25);
+      g.fillStyle(col, 1);
+      g.fillCircle(26, 26, 20);
+      g.fillStyle(0xffffff, 1);
+      star(g, 26, 27, 12, 0.48);
+    });
+  }
 
   // enemies: ant thief (normal / hit) and boss beetle
   const ant = (g: G, ko: boolean) => {
@@ -304,6 +318,11 @@ export function makeTextures(scene: Phaser.Scene) {
 
   // summon pod: a cupcake case with a lid, tinted by the reveal step
   bake(scene, 'pod', 140, 140, (g) => {
+    g.fillStyle(0x5a2e3a, 1);
+    g.fillPoints([{ x: 22, y: 60 }, { x: 118, y: 60 }, { x: 105, y: 132 }, { x: 35, y: 132 }], true);
+    g.fillEllipse(70, 56, 112, 56);
+    g.fillEllipse(70, 34, 74, 46);
+    g.fillCircle(70, 16, 15);
     g.fillStyle(0xe7a3b8, 1);
     g.fillPoints([{ x: 28, y: 64 }, { x: 112, y: 64 }, { x: 100, y: 126 }, { x: 40, y: 126 }], true);
     g.fillStyle(0xffc4d4, 1);
@@ -336,15 +355,17 @@ export function makeTextures(scene: Phaser.Scene) {
     g.fillStyle(0xffffff, 1);
     g.fillRoundedRect(0, 0, 12, 20, 3);
   });
-  bake(scene, 'sugar', 40, 40, (g) => {
-    g.fillStyle(0xd7e6ff, 1);
-    g.fillRoundedRect(4, 8, 32, 30, 7);
+  bake(scene, 'sugar', 96, 96, (g) => {
+    g.fillStyle(0x5a2e3a, 1);
+    g.fillRoundedRect(8, 10, 80, 80, 20);
+    g.fillStyle(0xc9d8f2, 1);
+    g.fillRoundedRect(14, 16, 68, 68, 15);
     g.fillStyle(0xffffff, 1);
-    g.fillRoundedRect(4, 4, 32, 28, 7);
-    g.fillStyle(0xeaf2ff, 1);
-    g.fillRoundedRect(8, 8, 12, 10, 3);
-    g.fillStyle(0xffffff, 1);
-    star(g, 30, 8, 7);
+    g.fillRoundedRect(14, 14, 68, 56, 15);
+    g.fillStyle(0xe9f0ff, 1);
+    g.fillRoundedRect(22, 22, 26, 18, 7);
+    g.fillStyle(0xff8fab, 1);
+    star(g, 70, 22, 13, 0.45);
   });
   bake(scene, 'ring', 160, 160, (g) => {
     g.lineStyle(10, 0xffffff, 1);
