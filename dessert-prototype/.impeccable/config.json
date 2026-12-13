@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/style.css"
+        ],
+        "createdAt": "2026-12-13T15:08:12.530Z",
+        "reason": "claude triage: L65 is a full 5px border on .primary; L120-121 are left/right edges of a full rounded border split across table cells (odds row) - not a one-sided accent bar"
+      }
+    ]
+  }
+}
