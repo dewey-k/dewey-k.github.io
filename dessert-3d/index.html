@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#ffc6d6" />
+  <title>말랑 디저트 수비대 — 3D 룩 테스트</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="c"></canvas>
+
+    <header class="hud-top">
+      <div class="pill sugar"><i class="cube"></i><b id="sugar">0</b></div>
+      <div class="wave">
+        <b id="waveT">WAVE 1/15</b>
+        <div class="wave-bar"><i id="waveBar"></i></div>
+      </div>
+      <button class="round" id="mute" aria-label="소리 켜기/끄기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="x" d="M16 9.5l5 5m0-5l-5 5" /></svg>
+      </button>
+    </header>
+    <div class="gauge" id="gauge">
+      <span class="g-ico" id="gIco"></span>
+      <div class="g-bar"><i id="gBar"></i></div>
+      <b id="gTxt">0 / 60</b>
+    </div>
+    <div class="power">전투력 <b id="power">0</b></div>
+    <div class="boss" id="boss" hidden>
+      <span>보스 개미</span>
+      <div class="b-bar"><i id="bBar"></i></div>
+    </div>
+
+    <div id="fx"></div>
+    <div id="banner"></div>
+
+    <footer class="hud-bottom">
+      <p class="tray-label" id="trayLabel"></p>
+      <div class="tray" id="tray"></div>
+      <button id="summon" class="summon"><span class="s-t">소환</span><span class="cost"><i class="cube"></i><b id="cost">20</b></span></button>
+      <div class="foot">
+        <button class="link" id="oddsBtn">확률 정보</button>
+        <span>같은 요정 두 마리를 드래그해서 합성</span>
+      </div>
+    </footer>
+
+    <section id="start" class="overlay start">
+      <div class="logo"><span>말랑</span><span>디저트 수비대</span></div>
+      <div class="hero-row" id="heroRow"></div>
+      <p class="tag">요정을 소환하고, 합치고, 진열장을 지켜요</p>
+      <button class="cta" id="startBtn">게임 시작</button>
+      <small>3D 룩 테스트 · 소리가 나와요</small>
+    </section>
+
+    <section id="over" class="overlay" hidden>
+      <div class="card">
+        <h2 id="overTitle"></h2>
+        <p id="overSub"></p>
+        <div class="stats" id="overStats"></div>
+        <button class="cta" id="again">다시 하기</button>
+      </div>
+    </section>
+
+    <section id="odds" class="overlay" hidden>
+      <div class="card">
+        <h2>소환 확률</h2>
+        <table><tbody id="oddsBody"></tbody></table>
+        <p class="note">확률은 모든 플레이어에게 같고, 결제로 바뀌지 않아요.</p>
+        <button class="cta" id="oddsClose">닫기</button>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

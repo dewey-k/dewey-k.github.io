@@ -1,0 +1,1 @@
+{"name":"dessert-3d","private":true,"type":"module","scripts":{"dev":"vite","build":"tsc && vite build","preview":"vite preview"},"dependencies":{"@fontsource/jua":"^5.3.1","three":"^0.187.0"},"devDependencies":{"@types/three":"^0.187.0","typescript":"^7.0.2","vite":"^8.4.2"}}
