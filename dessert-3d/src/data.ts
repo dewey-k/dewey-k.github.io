@@ -42,7 +42,7 @@ export const GRADES: GradeDef[] = [
 /** Summon odds per grade. Shown to the player verbatim (probability disclosure). */
 export const SUMMON_ODDS = [0.86, 0.12, 0.018, 0.002, 0];
 
-/** Summon odds by "소환 확률 강화" level (paid meta upgrade). Every row sums to 1 and is disclosed in-game. */
+/** Summon odds by in-run "소환 확률" upgrade level (bought with sugar). Every row sums to 1 and is disclosed in-game. */
 export const ODDS_TABLE: number[][] = [
   [0.86, 0.12, 0.018, 0.002, 0],
   [0.82, 0.15, 0.026, 0.004, 0],
@@ -68,25 +68,26 @@ export const SKILLS = [
 export const COLS = 5;
 export const ROWS = 4;
 export const SLOTS = COLS * ROWS;
-export const ENEMY_LIMIT = 60;
+export const ENEMY_LIMIT = 40;
 export const BOSS_WEIGHT = 10; // a boss counts as this many enemies toward the limit
-export const WAVES = 15;
+export const WAVES = 30;
 export const WAVE_TIME = 20;
-export const BOSS_WAVES = new Set([5, 10, 15]);
+export const BOSS_WAVES = new Set([5, 10, 15, 20, 25, 30]);
 
 export const START_SUGAR = 80;
 export const summonCost = (n: number) => 20 + n;
-export const KILL_SUGAR = 2;
+export const KILL_SUGAR = 3;
 export const BOSS_SUGAR = 40;
 export const WAVE_SUGAR = 10;
+export const waveSugar = (n: number) => WAVE_SUGAR + 2 * n;
 
 /** Balance knobs (kept in one object so the headless sim can sweep them). */
-export const TUNE = { hpBase: 36, hpGrow: 1.355, bossMul: 16, finalBossMul: 12 };
+export const TUNE = { hpBase: 50, hpGrow: 1.2, bossMul: 16, finalBossMul: 14, limit: 40 };
 export const enemyHp = (wave: number) => TUNE.hpBase * Math.pow(TUNE.hpGrow, wave - 1);
 export const bossHpMul = (wave: number) => (wave >= WAVES ? TUNE.finalBossMul : TUNE.bossMul);
 export const ENEMY_SPEED = 110;
 export const BOSS_SPEED = 55;
-export const waveCount = (wave: number) => (BOSS_WAVES.has(wave) ? 10 + wave : 18 + wave * 2);
+export const waveCount = (wave: number) => (BOSS_WAVES.has(wave) ? 8 + Math.floor(wave / 2) : 16 + wave);
 
 // ---- logical layout (1080 x 1920) ----
 export const W = 1080;
@@ -127,3 +128,15 @@ export function pathPos(d: number) {
 export const CANVAS_GLYPHS =
   '딸기레몬민트초코노멀레어에픽레전더리신화소환합성콤보웨이브보스적전투력확정다음토핑설탕최대칸이꽉찼어요가득위험!처치승리패배강한한방빠른연사범위감속광역폭발레시피' +
   '0123456789+-×x/%.,:!?WAVEBOSSLEGENDARYMERGECOMBO';
+
+// ---- in-run upgrades bought with sugar (reset every run) ----
+export const ODDS_MAX = ODDS_TABLE.length - 1;
+export const ATK_MAX = 20;
+export const ATK_STEP = 0.25;
+export const oddsCost = (lv: number) => [60, 120, 200, 320, 480][lv] ?? Infinity;
+export const atkCost = (lv: number) => 25 + 18 * lv;
+export const skillCost = (lv: number) => 35 + 35 * lv;
+
+// ---- versus ----
+/** Kill points needed to send one ant to the opponent (a boss kill is worth 10). */
+export const SEND_EVERY = 4;

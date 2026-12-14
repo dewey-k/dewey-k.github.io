@@ -2,7 +2,7 @@
 // The scene renders it and plays effects from the event queue.
 import {
   BOSS_SPEED, BOSS_SUGAR, BOSS_WAVES, BOSS_WEIGHT, ENEMY_LIMIT, ENEMY_SPEED, FAMS, Fam, GRADES,
-  KILL_SUGAR, ODDS_TABLE, PATH_LEN, SKILLS, SLOTS, START_SUGAR, WAVES, WAVE_SUGAR, WAVE_TIME, bossHpMul, enemyHp, pathPos,
+  ATK_MAX, ATK_STEP, KILL_SUGAR, ODDS_MAX, ODDS_TABLE, PATH_LEN, SEND_EVERY, SKILL_MAX, atkCost, oddsCost, skillCost, SKILLS, SLOTS, START_SUGAR, WAVES, WAVE_SUGAR, WAVE_TIME, bossHpMul, enemyHp, pathPos, waveSugar, TUNE,
   slotPos, summonCost, waveCount,
 } from './data';
 
@@ -45,6 +45,7 @@ export interface Enemy {
   incoming: number; // damage already in flight (overkill prevention)
   boss: boolean;
   alive: boolean;
+  sent: boolean; // versus: sent by the opponent
 }
 
 export interface Shot {
@@ -84,15 +85,18 @@ export type BattleEvent =
   | { t: 'meteor'; id: number; x: number; y: number }
   | { t: 'freeze'; x: number; y: number }
   | { t: 'move'; from: number; to: number; swap: boolean }
+  | { t: 'upgrade'; kind: UpgradeKind }
+  | { t: 'received'; n: number }
   | { t: 'end'; won: boolean };
 
 export interface BattleOpts {
   seed: number;
   atkMul: number;
   bonusSugar: number;
-  odds?: number[];
-  skillLv?: number[];
+  versus?: boolean;
 }
+
+export type UpgradeKind = 'odds' | 'atk' | 'skill0' | 'skill1' | 'skill2' | 'skill3';
 
 export interface BattleStats {
   summons: number;
@@ -126,18 +130,60 @@ export class Battle {
   private spawnT = 0;
   private nextId = 1;
   private atkMul: number;
-  readonly odds: number[];
-  readonly skillLv: number[];
+  oddsLv = 0;
+  atkLv = 0;
+  skillLv = [0, 0, 0, 0];
+  readonly versus: boolean;
+  /** versus: ants earned to send to the opponent, drained by the mode controller */
+  outgoing = 0;
+  sent = 0;
+  received = 0;
+  private sendAcc = 0;
+  private extraLeft = 0;
+  private extraT = 0;
   meteors: Meteor[] = [];
 
   constructor(o: BattleOpts) {
     this.rng = new Rng(o.seed);
     this.atkMul = o.atkMul;
-    this.odds = o.odds ?? ODDS_TABLE[0];
-    this.skillLv = o.skillLv ?? [0, 0, 0, 0];
+    this.versus = !!o.versus;
     this.sugar = START_SUGAR + o.bonusSugar;
     this.toppings = [1, 0, 0, 1]; // a starter pair so the twist shows up in the first minute
     this.startWave(1);
+  }
+
+  get odds() {
+    return ODDS_TABLE[this.oddsLv];
+  }
+
+  private get dmgMul() {
+    return this.atkMul * (1 + ATK_STEP * this.atkLv);
+  }
+
+  upgradeCost(k: UpgradeKind) {
+    if (k === 'odds') return this.oddsLv >= ODDS_MAX ? Infinity : oddsCost(this.oddsLv);
+    if (k === 'atk') return this.atkLv >= ATK_MAX ? Infinity : atkCost(this.atkLv);
+    const f = +k.slice(5);
+    return this.skillLv[f] >= SKILL_MAX ? Infinity : skillCost(this.skillLv[f]);
+  }
+
+  upgrade(k: UpgradeKind): boolean {
+    const c = this.upgradeCost(k);
+    if (this.over || !isFinite(c) || this.sugar < c) return false;
+    this.sugar -= c;
+    if (k === 'odds') this.oddsLv++;
+    else if (k === 'atk') this.atkLv++;
+    else this.skillLv[+k.slice(5)]++;
+    this.events.push({ t: 'upgrade', kind: k });
+    return true;
+  }
+
+  /** versus: the opponent's kills arrive here as extra ants */
+  receive(n: number) {
+    if (this.over || n <= 0) return;
+    this.extraLeft += n;
+    this.received += n;
+    this.events.push({ t: 'received', n });
   }
 
   get cost() {
@@ -172,7 +218,7 @@ export class Battle {
     const f = FAMS[u.fam];
     const g = GRADES[u.grade];
     const splashBonus = f.splash ? 1 + f.splash / 100 : 1;
-    return ((f.dmg * g.dmgMul * this.atkMul) / (f.cd / g.spdMul)) * (1 + f.crit) * splashBonus;
+    return ((f.dmg * g.dmgMul * this.dmgMul) / (f.cd / g.spdMul)) * (1 + f.crit) * splashBonus;
   }
 
   rollGrade() {
@@ -255,17 +301,17 @@ export class Battle {
     const boss = BOSS_WAVES.has(n);
     this.spawnLeft = waveCount(n);
     this.spawnT = 0;
-    if (n > 1) this.sugar += WAVE_SUGAR;
+    if (n > 1) this.sugar += waveSugar(n);
     if (boss) this.spawnEnemy(true);
     this.events.push({ t: 'wave', n, boss });
   }
 
-  private spawnEnemy(boss: boolean) {
+  private spawnEnemy(boss: boolean, sent = false) {
     const hp = enemyHp(this.wave) * (boss ? bossHpMul(this.wave) : 1);
     const p = pathPos(0);
     this.enemies.push({
       id: this.nextId++, hp, maxHp: hp, d: 0, x: p.x, y: p.y, speed: boss ? BOSS_SPEED : ENEMY_SPEED,
-      slowT: 0, slowAmt: 0, stunT: 0, stunImmune: 0, incoming: 0, boss, alive: true,
+      slowT: 0, slowAmt: 0, stunT: 0, stunImmune: 0, incoming: 0, boss, alive: true, sent,
     });
   }
 
@@ -281,6 +327,16 @@ export class Battle {
         this.spawnEnemy(false);
         this.spawnLeft--;
         this.spawnT = 12 / waveCount(this.wave);
+      }
+    }
+
+    // versus: ants sent by the opponent trickle in quickly
+    if (this.extraLeft > 0) {
+      this.extraT -= dt;
+      if (this.extraT <= 0) {
+        this.spawnEnemy(false, true);
+        this.extraLeft--;
+        this.extraT = 0.35;
       }
     }
 
@@ -320,7 +376,7 @@ export class Battle {
       }
       u.cd = f.cd / g.spdMul;
       const crit = this.rng.next() < f.crit;
-      const dmg = f.dmg * g.dmgMul * this.atkMul * (crit ? 2 : 1);
+      const dmg = f.dmg * g.dmgMul * this.dmgMul * (crit ? 2 : 1);
       const shot = this.fire(u.fam, u.grade, sp.x, sp.y, target, dmg, crit);
       this.events.push({ t: 'shot', id: shot.id, slot: s });
       u.n++;
@@ -378,7 +434,7 @@ export class Battle {
 
     const pr = this.pressure;
     if (pr > this.peakPressure) this.peakPressure = pr;
-    if (pr >= ENEMY_LIMIT) return this.finish(false);
+    if (pr >= TUNE.limit) return this.finish(false);
 
     if (this.waveT >= WAVE_TIME) {
       if (this.wave >= WAVES) {
@@ -495,6 +551,14 @@ export class Battle {
       const sugar = e.boss ? BOSS_SUGAR : KILL_SUGAR;
       this.sugar += sugar;
       this.stats.kills++;
+      if (this.versus && !e.sent) {
+        this.sendAcc += e.boss ? 10 : 1;
+        while (this.sendAcc >= SEND_EVERY) {
+          this.sendAcc -= SEND_EVERY;
+          this.outgoing++;
+          this.sent++;
+        }
+      }
       this.events.push({ t: 'kill', enemy: e.id, x: e.x, y: e.y, boss: e.boss, sugar, fam: sh.fam });
       if (e.boss) {
         this.stats.bosses++;

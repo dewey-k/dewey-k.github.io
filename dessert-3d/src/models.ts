@@ -290,3 +290,73 @@ export function nestGeo() {
   }
   return b.build();
 }
+
+// ---- cosmetics: skins (vertex-colour remaps) ------------------------------------------------
+function remap(src: THREE.BufferGeometry, map: [number, number][]) {
+  const g = src.clone();
+  const col = g.getAttribute('color') as THREE.BufferAttribute;
+  const pairs = map.map(([a, b]) => [new THREE.Color(a), new THREE.Color(b)] as const);
+  for (let i = 0; i < col.count; i++) {
+    const r = col.getX(i), gg = col.getY(i), bb = col.getZ(i);
+    for (const [a, b] of pairs)
+      if (Math.abs(a.r - r) < 0.004 && Math.abs(a.g - gg) < 0.004 && Math.abs(a.b - bb) < 0.004) {
+        col.setXYZ(i, b.r, b.g, b.b);
+        break;
+      }
+  }
+  col.needsUpdate = true;
+  return g;
+}
+export const SKIN_MAPS: Record<string, [number, [number, number][]]> = {
+  snow: [0, [[0xff4d6d, 0xfff1ee], [0xffe9a0, 0xff4d6d], [0xd8345a, 0xf2c2cb]]],
+  goldberry: [0, [[0xff4d6d, 0xffcf4a], [0xffe9a0, 0xfff6c8], [0xd8345a, 0xe0a420], [0x4cc46a, 0xfff1a8]]],
+  lime: [1, [[0xffd84a, 0x9be15d], [0xffcc2e, 0x7fcf3f], [0xe8b020, 0x5aa838]]],
+  goldlemon: [1, [[0xffd84a, 0xffcf4a], [0xffcc2e, 0xffb020], [0xe8b020, 0xd98a14], [0x5ccf72, 0xfff1a8]]],
+  soda: [2, [[0xa6ecd4, 0xb2cdff], [0x4a2a1f, 0x6b4fd8]]],
+  goldmint: [2, [[0xa6ecd4, 0xffdc6a], [0x4a2a1f, 0xfff6c8], [0xe2a560, 0xc98a2a]]],
+  matcha: [3, [[0x7a4330, 0x8fbf6a], [0x5e331f, 0x5f8f45], [0xe8203a, 0xff8fab]]],
+  goldcake: [3, [[0x7a4330, 0xffc93c], [0x5e331f, 0xd98a14], [0xe8203a, 0xff5c7a], [0xfff4e6, 0xfffbe8]]],
+};
+const skinCache = new Map<string, THREE.BufferGeometry>();
+export function famGeo(fam: number, skin: string | null) {
+  if (!skin || !SKIN_MAPS[skin] || SKIN_MAPS[skin][0] !== fam) return famGeos[fam];
+  let g = skinCache.get(skin);
+  if (!g) skinCache.set(skin, (g = remap(famGeos[fam], SKIN_MAPS[skin][1])));
+  return g;
+}
+
+// ---- cosmetics: outfits (hats), origin = top of the head --------------------------------------
+export function hatGeo(id: string) {
+  const b = new Builder();
+  if (id === 'ribbon') {
+    for (const s of [-1, 1]) b.add(sph(0.13, 18, 12), 0xff6f91, V(0.13 * s, 0.02, 0), V(0, 0, 0.5 * s), V(1.2, 0.75, 0.45));
+    b.add(sph(0.06, 12, 10), 0xe04a72, V(0, 0.02, 0.02));
+  } else if (id === 'beret') {
+    b.add(sph(0.3, 28, 16), 0xe04a5a, V(0, 0.04, 0), V(0, 0, 0.18), V(1, 0.32, 1));
+    b.add(new THREE.CylinderGeometry(0.02, 0.03, 0.08, 8), 0xb8303f, V(0.02, 0.15, 0));
+  } else if (id === 'cat') {
+    for (const s of [-1, 1]) {
+      b.add(new THREE.ConeGeometry(0.13, 0.27, 4), 0x6b4a5a, V(0.2 * s, 0.04, 0), V(0, Math.PI / 4, 0.34 * s));
+      b.add(new THREE.ConeGeometry(0.075, 0.17, 4), 0xff8fb3, V(0.2 * s, 0.02, 0.045), V(0, Math.PI / 4, 0.34 * s));
+    }
+  } else if (id === 'santa') {
+    b.add(new THREE.TorusGeometry(0.2, 0.06, 10, 28), 0xffffff, V(0, 0, 0), V(Math.PI / 2, 0, 0));
+    b.add(new THREE.ConeGeometry(0.2, 0.38, 24), 0xe8203a, V(0.04, 0.2, -0.02), V(0, 0, -0.35));
+    b.add(sph(0.065, 14, 10), 0xffffff, V(0.15, 0.36, -0.03));
+  } else if (id === 'flower') {
+    const cols = [0xff8fab, 0xfff1a8, 0xffffff, 0xc8a2ff, 0xa8ecd4];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      b.add(sph(0.06, 12, 8), cols[i % cols.length], V(Math.sin(a) * 0.22, 0.02, Math.cos(a) * 0.22), V(0, 0, 0), V(1, 0.7, 1));
+      b.add(sph(0.025, 8, 6), 0xffc93c, V(Math.sin(a) * 0.22, 0.06, Math.cos(a) * 0.22));
+    }
+    b.add(new THREE.TorusGeometry(0.22, 0.018, 6, 30), 0x5ccf72, V(0, 0, 0), V(Math.PI / 2, 0, 0));
+  } else if (id === 'witch') {
+    b.add(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 32), 0x5b3a8c, V(0, 0, 0));
+    b.add(new THREE.ConeGeometry(0.19, 0.46, 24), 0x6b45a8, V(0.03, 0.24, 0), V(0, 0, -0.25));
+    b.add(new THREE.CylinderGeometry(0.19, 0.2, 0.06, 24), 0xffc93c, V(0, 0.05, 0));
+  }
+  return b.build();
+}
+/** Where hats sit on each family's head (y) */
+export const HEAD_TOP = [0.88, 0.86, 1.02, 0.62];

@@ -9,8 +9,10 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Battle, type BattleEvent } from './battle';
-import { CELL, COLS, ENEMY_LIMIT, FAMS, type Fam, GRADES, GRID_X, GRID_Y, ODDS_TABLE, PATH, ROWS, SKILLS, SLOTS, WAVES, WAVE_TIME, slotPos } from './data';
+import { ATK_MAX, ATK_STEP, CELL, COLS, ENEMY_LIMIT, FAMS, type Fam, GRADES, GRID_X, GRID_Y, ODDS_MAX, ODDS_TABLE, PATH, ROWS, SKILL_MAX, SKILLS, SLOTS, WAVES, WAVE_TIME, slotPos } from './data';
 import * as Meta from './meta';
+import { botThink } from './bot';
+import type { UpgradeKind } from './battle';
 import { isMuted, setMuted, sfx, unlockAudio, vibrate } from './sfx';
 import * as M from './models';
 
@@ -18,6 +20,7 @@ const q = new URLSearchParams(location.search);
 const NO_BLOOM = q.get('bloom') === '0';
 const SEED = Number(q.get('seed')) || (Date.now() & 0xffff);
 const DEBUG_SUGAR = Number(q.get('sugar')) || 0;
+let save = Meta.load();
 
 // ----------------------------------------------------------------------------- world mapping
 const S = 1.3 / CELL;
@@ -222,7 +225,7 @@ for (let i = 0; i < SLOTS; i++) {
   plate.receiveShadow = true;
   plate.castShadow = true;
   scene.add(plate);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.03, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
   ring.rotation.x = Math.PI / 2;
   ring.position.set(p.x, 0.2, p.z);
   ring.visible = false;
@@ -258,11 +261,76 @@ interface UnitView {
   lifted: boolean;
 }
 const units: (UnitView | null)[] = new Array(SLOTS).fill(null);
-const unitScale = (grade: number) => 1.12 * (1 + grade * 0.05);
+const GRADE_SCALE = [1, 1.08, 1.17, 1.28, 1.4];
+const unitScale = (grade: number) => 1.08 * GRADE_SCALE[grade];
 
-function makeFairy(fam: Fam, grade: number) {
+// grade badges: N stars in the grade colour, always readable above the head
+function starTex(grade: number) {
+  const n = grade;
+  return canvasTex(64 * n + 16, 80, (g) => {
+    const css = GRADES[grade].css;
+    for (let i = 0; i < n; i++) {
+      const cx = 40 + i * 64, cy = 40, R = 28, r = 12;
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rr = k % 2 ? r : R;
+        g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+      }
+      g.closePath();
+      g.lineJoin = 'round';
+      g.lineWidth = 10;
+      g.strokeStyle = '#4a2433';
+      g.stroke();
+      g.fillStyle = grade === 4 ? `hsl(${(i * 70 + 300) % 360} 95% 70%)` : css;
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.beginPath();
+      g.ellipse(cx - 6, cy - 9, 7, 4, -0.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+const starMats = [null, 1, 2, 3, 4].map((gr) => (gr ? new THREE.SpriteMaterial({ map: starTex(gr as number), depthTest: false, transparent: true }) : null));
+const pillarTex = canvasTex(8, 128, (g) => {
+  const gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, 'rgba(255,255,255,0)');
+  gr.addColorStop(1, 'rgba(255,255,255,0.9)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 8, 128);
+});
+const pillarGeo = new THREE.CylinderGeometry(0.4, 0.48, 2.4, 28, 1, true);
+const bodyMats = GRADES.map((gd, i) => {
+  if (i === 0) return M.toyMat;
+  const m = M.toyMat.clone();
+  m.emissive = new THREE.Color(gd.color);
+  m.emissiveIntensity = [0, 0.06, 0.1, 0.15, 0.2][i];
+  if (i === 4) {
+    m.iridescence = 1;
+    m.iridescenceIOR = 1.8;
+  }
+  return m;
+});
+const hatGeos = new Map<string, THREE.BufferGeometry>();
+const hatGeo = (id: string) => hatGeos.get(id) ?? (hatGeos.set(id, M.hatGeo(id)), hatGeos.get(id)!);
+
+/** Gold skins get a metallic coat so they read as premium at a glance. */
+const goldBodyMats = new Map<number, THREE.Material>();
+function goldBody(grade: number) {
+  let m = goldBodyMats.get(grade);
+  if (!m) {
+    const c = (bodyMats[grade] as THREE.MeshPhysicalMaterial).clone();
+    c.metalness = 0.5;
+    c.roughness = 0.28;
+    c.clearcoat = 1;
+    c.sheen = 0;
+    goldBodyMats.set(grade, (m = c));
+  }
+  return m;
+}
+function makeFairy(fam: Fam, grade: number, look = { skin: save.skin[fam], hat: save.hat[fam] }, badge = true) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(M.famGeos[fam], M.toyMat);
+  const body = new THREE.Mesh(M.famGeo(fam, look.skin), look.skin?.startsWith('gold') ? goldBody(grade) : bodyMats[grade]);
   body.castShadow = true;
   g.add(body);
   const wings: THREE.Mesh[] = [];
@@ -275,15 +343,39 @@ function makeFairy(fam: Fam, grade: number) {
     g.add(w);
     wings.push(w);
   }
+  const top = M.HEAD_TOP[fam];
+  if (look.hat) {
+    const h = new THREE.Mesh(hatGeo(look.hat), M.toyMat);
+    h.position.set(0, top - 0.02, 0.04);
+    h.scale.setScalar(1.35);
+    h.castShadow = true;
+    g.add(h);
+  }
   let crown: THREE.Mesh | null = null;
   if (grade >= 3) {
     crown = new THREE.Mesh(M.crownGeo, grade === 4 ? new THREE.MeshPhysicalMaterial({ color: 0xff7ad9, metalness: 0.9, roughness: 0.2, clearcoat: 1, iridescence: 1 }) : M.goldMat);
-    const top = fam === 3 ? 0.86 : fam === 2 ? 1.06 : 0.97;
-    crown.position.set(-0.1, top, 0.02);
-    crown.scale.setScalar(1.35);
-    crown.rotation.z = 0.22;
+    crown.position.set(look.hat ? 0.26 : -0.1, top + (look.hat ? 0.05 : 0.09), 0.02);
+    crown.scale.setScalar(look.hat ? 0.95 : 1.35);
+    crown.rotation.z = look.hat ? -0.5 : 0.22;
     crown.castShadow = true;
     g.add(crown);
+  }
+  if (badge && grade >= 1) {
+    const sp = new THREE.Sprite(starMats[grade]!);
+    const w = 0.24 * grade + 0.06;
+    sp.scale.set(w, 0.3, 1);
+    sp.position.set(0, top + (look.hat ? 0.62 : 0.42), 0);
+    sp.renderOrder = 10;
+    g.add(sp);
+  }
+  if (badge && grade >= 3) {
+    const pm = new THREE.MeshBasicMaterial({
+      map: pillarTex, color: new THREE.Color(GRADES[grade].color).multiplyScalar(grade === 4 ? 1.6 : 1.3), transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.55,
+    });
+    const pillar = new THREE.Mesh(pillarGeo, pm);
+    pillar.position.y = 1.2;
+    g.add(pillar);
   }
   return { g, body, wings, crown };
 }
@@ -297,11 +389,12 @@ function setPlate(slot: number, grade: number | -1) {
     return;
   }
   const gc = new THREE.Color(GRADES[grade].color);
-  mat.color.set(0xffffff).lerp(gc, 0.55);
-  (rings[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar(2.6);
+  mat.color.set(0xffffff).lerp(gc, 0.7);
+  (rings[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar(2.8);
+  rings[slot].scale.setScalar(1 + grade * 0.03);
   rings[slot].visible = true;
-  glows[slot].visible = grade >= 2;
-  (glows[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar(grade >= 3 ? 1.1 : 0.7);
+  glows[slot].visible = true;
+  (glows[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar([0, 0.45, 0.75, 1.1, 1.3][grade]);
 }
 
 function spawnUnit(slot: number, fam: Fam, grade: number, mode: 'summon' | 'merge') {
@@ -396,6 +489,37 @@ const shotGeo = new THREE.SphereGeometry(1, 16, 12);
 const shotMats = FAMS.map((f) => new THREE.MeshBasicMaterial({ color: new THREE.Color(f.color).multiplyScalar(3.4), toneMapped: false }));
 const shotSize = [0.13, 0.08, 0.12, 0.17];
 const shots = new Map<number, THREE.Mesh>();
+// paid FX themes reshape and recolour projectiles and particles
+const heartGeo = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -0.9);
+  sh.bezierCurveTo(-1.3, 0, -0.8, 1.1, 0, 0.45);
+  sh.bezierCurveTo(0.8, 1.1, 1.3, 0, 0, -0.9);
+  return new THREE.ShapeGeometry(sh, 12);
+})();
+const starGeo = (() => {
+  const sh = new THREE.Shape();
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 0.45 : 1.05;
+    k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return new THREE.ShapeGeometry(sh);
+})();
+let tNow = 0;
+function fxColor(fam: number, k = 0): number {
+  if (save.fx === 'heart') return k % 2 ? 0xffb3c9 : 0xff5c8a;
+  if (save.fx === 'star') return k % 2 ? 0xffffff : 0xffd34a;
+  if (save.fx === 'rainbow') return new THREE.Color().setHSL((tNow * 0.35 + k * 0.17 + fam * 0.09) % 1, 0.9, 0.62).getHex();
+  return k % 2 ? 0xffffff : FAMS[fam].color;
+}
+function makeShotMesh(fam: number) {
+  if (!save.fx) return new THREE.Mesh(shotGeo, shotMats[fam]);
+  const geo = save.fx === 'heart' ? heartGeo : save.fx === 'star' ? starGeo : shotGeo;
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(fxColor(fam)).multiplyScalar(3), toneMapped: false, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.own = true;
+  return m;
+}
 const meteorGeo = new THREE.IcosahedronGeometry(0.42, 2);
 const meteorMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3a2a, roughness: 0.35, clearcoat: 1, emissive: 0xff7a1a, emissiveIntensity: 0.35 });
 
@@ -529,22 +653,30 @@ let running = false;
 let acc = 0;
 let comboN = 0, comboT = 0;
 let shownArmed: number = -2;
-let save = Meta.load();
 let speed = localStorage.getItem('dessert3d.speed') === '2' ? 2 : 1;
 const skillFloatT = [0, 0, 0, 0];
 const meteorMeshes = new Map<number, { m: THREE.Mesh; t: number; from: THREE.Vector3; to: THREE.Vector3 }>();
 
-function newGame() {
+type Mode = 'solo' | 'vs';
+let mode: Mode = 'solo';
+let ai: Battle | null = null;
+let aiThink = 0;
+const AI_NAME = '쿠키냥';
+
+function newGame(m: Mode = mode) {
+  mode = m;
   for (let i = 0; i < SLOTS; i++) removeUnit(i);
   for (const id of [...enemies.keys()]) disposeEnemy(id);
   for (const [id, m] of shots) {
     scene.remove(m);
     shots.delete(id);
   }
-  b = new Battle({
-    seed: SEED + Math.floor(Math.random() * 1000), atkMul: Meta.atkMul(save.atkLv), bonusSugar: DEBUG_SUGAR,
-    odds: ODDS_TABLE[save.oddsLv], skillLv: save.skillLv,
-  });
+  const seed = SEED + Math.floor(Math.random() * 1000);
+  b = new Battle({ seed, atkMul: 1, bonusSugar: DEBUG_SUGAR, versus: mode === 'vs' });
+  ai = mode === 'vs' ? new Battle({ seed: seed + 7777, atkMul: 1, bonusSugar: 0, versus: true }) : null;
+  aiThink = 0;
+  app.classList.toggle('vs', mode === 'vs');
+  $('upPanel').hidden = true;
   for (const [, mm] of meteorMeshes) scene.remove(mm.m);
   meteorMeshes.clear();
   running = true;
@@ -552,9 +684,10 @@ function newGame() {
   acc = 0;
   $('over').hidden = true;
   $('start').classList.add('hide');
-  banner('WAVE 1', 'wave');
+  banner(mode === 'vs' ? `VS ${AI_NAME}` : 'WAVE 1', 'wave');
   sfx.wave();
   (window as unknown as { __b: Battle }).__b = b;
+  (window as unknown as { __ai: Battle | null }).__ai = ai;
 }
 (window as unknown as { __slot: (i: number) => { x: number; y: number } }).__slot = (i: number) => {
   const sp = screenOf(slotW(i).setY(0.1));
@@ -591,7 +724,7 @@ function handle(e: BattleEvent) {
         const gc = GRADES[e.grade].color;
         const at = to.clone().setY(0.6);
         shock(to, gc, 1.4 + e.grade * 0.35);
-        burst(at, 22 + e.grade * 12, [gc, 0xffffff, FAMS[e.fam].color], 3 + e.grade * 0.6, 0.075);
+        burst(at, 22 + e.grade * 12, [gc, 0xffffff, fxColor(e.fam), fxColor(e.fam, 1)], 3 + e.grade * 0.6, 0.075);
         sfx.merge(comboN);
         vibrate(e.grade >= 3 ? [20, 40, 60] : 18);
         shake = Math.max(shake, 0.06 + e.grade * 0.04);
@@ -623,8 +756,8 @@ function handle(e: BattleEvent) {
         v.flash = 1;
         v.g.scale.setScalar(v.base * 1.12);
       }
-      const fc = FAMS[e.fam].color;
-      burst(at, e.crit ? 14 : 6, [fc, 0xffffff], e.crit ? 3.4 : 2.2, 0.05, 8, 0.4, 2);
+      const fc = fxColor(e.fam);
+      burst(at, e.crit ? 14 : 6, [fc, fxColor(e.fam, 1)], e.crit ? 3.4 : 2.2, 0.05, 8, 0.4, 2);
       if (e.splash > 0) shock(toW(e.x, e.y), fc, (e.splash * S) / 0.9, 0.35);
       if (e.crit) {
         floatText(at.clone().setY(1.1), `${fmt(e.dmg)}!`, `crit f${e.fam}`, true);
@@ -723,11 +856,40 @@ function handle(e: BattleEvent) {
       break;
     }
     case 'end':
+      if (!running) break;
+      if (mode === 'vs') {
+        // clearing all waves in versus: the side with more kills takes it
+        endVersus(e.won ? b.stats.kills >= (ai?.stats.kills ?? 0) : false);
+        break;
+      }
       running = false;
       settleRun(e.won);
       later(0.9, () => showOver(e.won));
       e.won ? sfx.win() : sfx.lose();
       break;
+    case 'upgrade': {
+      sfx.reveal(1);
+      vibrate(15);
+      const label = e.kind === 'odds' ? '소환 확률 UP!' : e.kind === 'atk' ? '공격력 UP!' : `${SKILLS[+e.kind.slice(5)].name} UP!`;
+      floatText(new THREE.Vector3(0, 0.8, 0), label, 'tag', true);
+      for (let i = 0; i < SLOTS; i++) {
+        const v = units[i];
+        if (v && (e.kind === 'atk' || e.kind === 'odds' || v.fam === +e.kind.slice(5))) {
+          v.kick = 1.2;
+          burst(slotW(i).setY(0.6), 5, [0xffe27a, 0xffffff], 1.6, 0.05, 6, 0.5, 2);
+        }
+      }
+      renderUpPanel();
+      break;
+    }
+    case 'received': {
+      floatText(new THREE.Vector3(-3.6, 0.6, -2.9), `개미 ${e.n}마리 침공!`, 'warn', true);
+      sfx.warn();
+      app.classList.remove('alert');
+      void app.offsetWidth;
+      app.classList.add('alert');
+      break;
+    }
   }
 }
 
@@ -869,7 +1031,7 @@ function buildHud(portraits: string[], antIcon: string) {
     syncMute();
   });
   $('oddsBtn').addEventListener('click', () => {
-    const odds = b ? b.odds : ODDS_TABLE[save.oddsLv];
+    const odds = b ? b.odds : ODDS_TABLE[0];
     $('oddsBody').innerHTML = GRADES.map((g, i) => `<tr><td><i style="background:${g.css}"></i>${g.name}</td><td>${(odds[i] * 100).toFixed(1)}%</td></tr>`).join('');
     $('odds').hidden = false;
   });
@@ -899,6 +1061,13 @@ function updateHud() {
   $('gauge').classList.toggle('danger', pr >= ENEMY_LIMIT * 0.7);
   $('gTxt').textContent = `${pr} / ${ENEMY_LIMIT}`;
   $('power').textContent = fmt(b.power);
+  if (mode === 'vs' && ai) {
+    $('vsWave').textContent = `W${ai.wave}`;
+    ($('vsBar') as HTMLElement).style.width = `${Math.min(100, (ai.pressure / ENEMY_LIMIT) * 100)}%`;
+    $('vsSent').textContent = fmt(b.sent);
+    $('vsRecv').textContent = fmt(b.received);
+  }
+  syncUpAfford();
   const boss = b.enemies.find((e) => e.alive && e.boss);
   $('boss').hidden = !boss;
   if (boss) ($('bBar') as HTMLElement).style.width = `${(boss.hp / boss.maxHp) * 100}%`;
@@ -915,21 +1084,21 @@ function updateHud() {
 
 function showOver(won: boolean) {
   const st = b.stats;
-  $('overTitle').textContent = won ? '진열장을 지켰어요!' : '진열장이 털렸어요…';
-  $('overSub').textContent = won ? `15 웨이브 클리어` : `WAVE ${b.wave}까지 버텼어요`;
-  $('overStats').innerHTML = [
-    ['최고 등급', GRADES[st.bestGrade].name],
-    ['처치', fmt(st.kills)],
-    ['합성', fmt(st.merges)],
-    ['전투력', fmt(b.power)],
-  ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-  $('overGems').textContent = `+${Meta.gemsForRun(b.wave, won)}`;
-  const canUp = cheapestUpgrade();
-  $('overHint').textContent = won ? '보석으로 요정을 더 강하게 만들어 보세요' : canUp ? `보석 ${fmt(canUp)}개면 강화할 수 있어요` : '강화하면 더 멀리 갈 수 있어요';
+  const vs = mode === 'vs';
+  $('overTitle').textContent = vs ? (won ? '대결 승리!' : '대결 패배…') : won ? '진열장을 지켰어요!' : '진열장이 털렸어요…';
+  $('overSub').textContent = vs ? `나 WAVE ${b.wave} · ${AI_NAME} WAVE ${ai?.wave ?? 0}` : won ? `${WAVES} 웨이브 전부 클리어` : `WAVE ${b.wave}/${WAVES}까지 버텼어요`;
+  const rows: [string, string][] = vs
+    ? [['보낸 개미', fmt(b.sent)], ['받은 개미', fmt(b.received)], ['처치', fmt(st.kills)], ['최고 등급', GRADES[st.bestGrade].name]]
+    : [['최고 등급', GRADES[st.bestGrade].name], ['처치', fmt(st.kills)], ['합성', fmt(st.merges)], ['전투력', fmt(b.power)]];
+  $('overStats').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('overGems').textContent = `+${vs ? Meta.gemsForVersus(won) : Meta.gemsForRun(b.wave, won)}`;
+  $('overHint').textContent = vs
+    ? won ? '많이 처치할수록 상대에게 개미가 더 몰려가요' : '빠르게 합성해서 처치 수를 늘려 보세요'
+    : won ? '대결 모드에서 실력을 겨뤄 보세요' : '설탕으로 확률·공격력·스킬을 강화해 보세요';
   $('over').hidden = false;
 }
 
-// ----------------------------------------------------------------------------- meta: lobby, upgrades, shop
+// ----------------------------------------------------------------------------- meta: results, versus, sugar upgrades, wardrobe, shop
 let pics: string[] = [];
 function settleRun(won: boolean) {
   save.gems += Meta.gemsForRun(b.wave, won);
@@ -939,98 +1108,118 @@ function settleRun(won: boolean) {
   Meta.store(save);
   syncGems();
 }
+function endVersus(won: boolean) {
+  if (!running) return;
+  running = false;
+  b.over = true;
+  if (ai) ai.over = true;
+  save.gems += Meta.gemsForVersus(won);
+  won ? save.vsWins++ : save.vsLosses++;
+  Meta.store(save);
+  syncGems();
+  banner(won ? '승리!' : '패배…', won ? 'g3' : 'boss');
+  won ? sfx.win() : sfx.lose();
+  later(1.1, () => showOver(won));
+}
+function sentPulse(n: number) {
+  const el = $('vsSent');
+  el.classList.remove('pulse');
+  void el.offsetWidth;
+  el.classList.add('pulse');
+  floatText(new THREE.Vector3(3.2, 0.6, -2.9), `+${n} 보냄`, 'sent', true);
+}
 function syncGems() {
   $('gems').textContent = fmt(save.gems);
   document.querySelectorAll('.gemsNow').forEach((el) => (el.textContent = fmt(save.gems)));
   $('bestWave').textContent = save.best > WAVES ? '전체 클리어' : save.best ? `WAVE ${save.best}` : '첫 도전!';
+  $('vsRecord').textContent = `${save.vsWins}승 ${save.vsLosses}패`;
 }
-function cheapestUpgrade() {
-  const c: number[] = [];
-  if (save.oddsLv < Meta.ODDS_MAX) c.push(Meta.ODDS_COST[save.oddsLv]);
-  if (save.atkLv < Meta.ATK_MAX) c.push(Meta.atkCost(save.atkLv));
-  save.skillLv.forEach((l) => l < Meta.SKILL_MAX && c.push(Meta.SKILL_COST[l]));
-  const m = Math.min(...c);
-  return m > save.gems ? m - save.gems : 0;
-}
-let upTab = 'odds';
-const pct = (x: number) => `${(x * 100).toFixed(x < 0.01 && x > 0 ? 1 : x < 0.1 ? 1 : 0)}%`;
-function buyBtn(cost: number, maxed: boolean, act: string) {
-  if (maxed) return `<button class="buy max" disabled>MAX</button>`;
-  return `<button class="buy ${save.gems < cost ? 'poor' : ''}" data-buy="${act}"><i class="gem"></i>${fmt(cost)}</button>`;
-}
-function pips(lv: number, max: number) {
-  return `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`;
-}
-function renderUp() {
-  document.querySelectorAll<HTMLElement>('#up .tabs button').forEach((t) => t.classList.toggle('on', t.dataset.tab === upTab));
-  const body = $('upBody');
-  if (upTab === 'odds') {
-    const lv = save.oddsLv, cur = ODDS_TABLE[lv], nxt = ODDS_TABLE[Math.min(lv + 1, Meta.ODDS_MAX)];
-    body.innerHTML = `
-      <div class="up-card wide">
-        <div class="up-h"><b>소환 확률 강화</b><span>Lv ${lv} / ${Meta.ODDS_MAX}</span></div>
-        ${pips(lv, Meta.ODDS_MAX)}
-        <p class="desc">높은 등급 요정이 나올 확률이 올라가요.</p>
-        <table class="odds-cmp"><thead><tr><th>등급</th><th>현재</th><th>${lv < Meta.ODDS_MAX ? '다음' : ''}</th></tr></thead><tbody>
-        ${GRADES.map((g, i) => `<tr><td><i style="background:${g.css}"></i>${g.name}</td><td>${pct(cur[i])}</td><td class="${nxt[i] > cur[i] ? 'up' : nxt[i] < cur[i] ? 'down' : ''}">${lv < Meta.ODDS_MAX ? pct(nxt[i]) : ''}</td></tr>`).join('')}
-        </tbody></table>
-        ${buyBtn(Meta.ODDS_COST[lv] ?? 0, lv >= Meta.ODDS_MAX, 'odds')}
-      </div>`;
-  } else if (upTab === 'atk') {
-    const lv = save.atkLv;
-    body.innerHTML = `
-      <div class="up-card wide">
-        <div class="up-h"><b>전체 공격력 강화</b><span>Lv ${lv} / ${Meta.ATK_MAX}</span></div>
-        <div class="atk-big">+${Math.round((Meta.atkMul(lv) - 1) * 100)}%${lv < Meta.ATK_MAX ? `<small>→ +${Math.round((Meta.atkMul(lv + 1) - 1) * 100)}%</small>` : ''}</div>
-        <div class="bar"><i style="width:${(lv / Meta.ATK_MAX) * 100}%"></i></div>
-        <p class="desc">모든 요정의 공격력이 올라가요. 모든 판에 계속 적용돼요.</p>
-        <div class="hero-mini">${pics.slice(0, 4).map((p) => `<img src="${p}" alt="">`).join('')}</div>
-        ${buyBtn(Meta.atkCost(lv), lv >= Meta.ATK_MAX, 'atk')}
-      </div>`;
-  } else {
-    body.innerHTML = SKILLS.map((k, f) => {
-      const lv = save.skillLv[f];
-      const n = Math.min(lv + 1, Meta.SKILL_MAX);
-      const stat =
-        f === 0 ? `발동 ${pct(SKILLS[0].chance(lv))} · 피해 ×${SKILLS[0].mul(lv)}${lv < Meta.SKILL_MAX ? ` <em>→ ${pct(SKILLS[0].chance(n))} · ×${SKILLS[0].mul(n)}</em>` : ''}`
-        : f === 1 ? `발동 ${pct(SKILLS[1].chance(lv))} · ${SKILLS[1].extra(lv)}연발${lv < Meta.SKILL_MAX ? ` <em>→ ${pct(SKILLS[1].chance(n))} · ${SKILLS[1].extra(n)}연발</em>` : ''}`
-        : f === 2 ? `발동 ${pct(SKILLS[2].chance(lv))} · ${SKILLS[2].freeze(lv).toFixed(2)}초 빙결${lv < Meta.SKILL_MAX ? ` <em>→ ${pct(SKILLS[2].chance(n))} · ${SKILLS[2].freeze(n).toFixed(2)}초</em>` : ''}`
-        : `${SKILLS[3].every(lv)}회 공격마다 · 피해 ×${SKILLS[3].mul(lv)}${lv < Meta.SKILL_MAX ? ` <em>→ ${SKILLS[3].every(n)}회 · ×${SKILLS[3].mul(n)}</em>` : ''}`;
-      return `<div class="up-card skill" style="--fc:#${FAMS[f].color.toString(16).padStart(6, '0')}">
-        <img src="${pics[f]}" alt="">
-        <div class="sk-main"><div class="up-h"><b>${k.name}</b><span>Lv ${lv}</span></div>${pips(lv, Meta.SKILL_MAX)}<p class="desc">${k.short}</p><p class="stat">${stat}</p></div>
-        ${buyBtn(Meta.SKILL_COST[lv] ?? 0, lv >= Meta.SKILL_MAX, `skill${f}`)}
-      </div>`;
-    }).join('');
+const pct = (x: number) => `${(x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0)}%`;
+
+// ---- in-run upgrades (sugar) ----
+const UP_KINDS: UpgradeKind[] = ['odds', 'atk', 'skill0', 'skill1', 'skill2', 'skill3'];
+function upInfo(k: UpgradeKind) {
+  if (k === 'odds') {
+    const lv = b.oddsLv, cur = ODDS_TABLE[lv], nx = ODDS_TABLE[Math.min(lv + 1, ODDS_MAX)];
+    return { title: '소환 확률', lv, max: ODDS_MAX, img: '', icon: 'odds', line: lv < ODDS_MAX ? `레어+ ${pct(1 - cur[0])} → <em>${pct(1 - nx[0])}</em>` : `레어+ ${pct(1 - cur[0])}` };
   }
+  if (k === 'atk') {
+    const lv = b.atkLv;
+    return { title: '전체 공격력', lv, max: ATK_MAX, img: '', icon: 'atk', line: lv < ATK_MAX ? `+${Math.round(lv * ATK_STEP * 100)}% → <em>+${Math.round((lv + 1) * ATK_STEP * 100)}%</em>` : `+${Math.round(lv * ATK_STEP * 100)}%` };
+  }
+  const f = +k.slice(5), lv = b.skillLv[f], n = Math.min(lv + 1, SKILL_MAX);
+  const line =
+    f === 0 ? `${pct(SKILLS[0].chance(lv))} ×${SKILLS[0].mul(lv)}${lv < SKILL_MAX ? ` → <em>${pct(SKILLS[0].chance(n))} ×${SKILLS[0].mul(n)}</em>` : ''}`
+    : f === 1 ? `${pct(SKILLS[1].chance(lv))} ${SKILLS[1].extra(lv)}연발${lv < SKILL_MAX ? ` → <em>${pct(SKILLS[1].chance(n))}</em>` : ''}`
+    : f === 2 ? `${pct(SKILLS[2].chance(lv))} ${SKILLS[2].freeze(lv).toFixed(1)}초${lv < SKILL_MAX ? ` → <em>${SKILLS[2].freeze(n).toFixed(1)}초</em>` : ''}`
+    : `${SKILLS[3].every(lv)}타마다 ×${SKILLS[3].mul(lv)}${lv < SKILL_MAX ? ` → <em>×${SKILLS[3].mul(n)}</em>` : ''}`;
+  return { title: SKILLS[f].name, lv, max: SKILL_MAX, img: pics[f], icon: '', line };
+}
+function renderUpPanel() {
+  if ($('upPanel').hidden || !b) return;
+  $('upGrid').innerHTML = UP_KINDS.map((k) => {
+    const i = upInfo(k), c = b.upgradeCost(k);
+    const maxed = !isFinite(c);
+    return `<div class="up-cell" data-k="${k}">
+      ${i.img ? `<img src="${i.img}" alt="">` : `<span class="up-ico ${i.icon}"></span>`}
+      <div class="uc-t"><b>${i.title}</b><span>Lv ${i.lv}/${i.max}</span></div>
+      <p class="uc-l">${i.line}</p>
+      <button class="ubuy${maxed ? ' max' : ''}" data-up="${k}" ${maxed ? 'disabled' : ''}>${maxed ? 'MAX' : `<i class="cube"></i>${c}`}</button>
+    </div>`;
+  }).join('');
+  syncUpAfford();
+}
+function syncUpAfford() {
+  if (!b) return;
+  document.querySelectorAll<HTMLElement>('#upGrid [data-up]').forEach((bt) => bt.classList.toggle('poor', b.sugar < b.upgradeCost(bt.dataset.up as UpgradeKind)));
+  const any = UP_KINDS.some((k) => b.sugar >= b.upgradeCost(k));
+  $('upIn').classList.toggle('ready', any);
+}
+
+// ---- wardrobe (paid cosmetics) ----
+let dressFam = 0;
+let dressTab: Meta.CosKind = 'hat';
+let dressKey = '';
+const look = (fam: number) => ({ skin: save.skin[fam], hat: save.hat[fam] });
+function renderDress() {
+  document.querySelectorAll<HTMLElement>('#dress .tabs button').forEach((t) => t.classList.toggle('on', t.dataset.tab === dressTab));
+  document.querySelectorAll<HTMLElement>('#dressFams button').forEach((bt, i) => {
+    bt.classList.toggle('on', i === dressFam);
+    (bt.firstElementChild as HTMLImageElement).src = pics[i];
+  });
+  ($('dressPrev') as HTMLImageElement).src = portrait(dressFam, look(dressFam));
+  $('dressName').textContent = `${FAMS[dressFam].name} 요정`;
+  const items = Meta.COSMETICS.filter((c) => c.kind === dressTab && (c.kind !== 'skin' || c.fam === dressFam));
+  const equipped = dressTab === 'hat' ? save.hat[dressFam] : dressTab === 'skin' ? save.skin[dressFam] : save.fx;
+  const none = `<button class="cos${equipped ? '' : ' on'}" data-equip="">
+      <span class="cos-img none">기본</span><b>${dressTab === 'fx' ? '기본 이펙트' : dressTab === 'hat' ? '없음' : '기본 스킨'}</b>
+      <span class="cos-st">${equipped ? '장착' : '장착 중'}</span></button>`;
+  if (dressKey !== (dressKey = `${dressFam}${dressTab}`)) $('dressGrid').scrollTop = 0;
+  $('dressGrid').innerHTML = none + items.map((c) => {
+    const owned = save.owned.includes(c.id);
+    const on = equipped === c.id;
+    const img = c.kind === 'fx'
+      ? `<span class="cos-img fx ${c.id}"></span>`
+      : `<img class="cos-img" src="${portrait(dressFam, c.kind === 'hat' ? { skin: save.skin[dressFam], hat: c.id } : { skin: c.id, hat: save.hat[dressFam] })}" alt="">`;
+    return `<button class="cos${on ? ' on' : ''}${owned ? ' owned' : ''}" data-cos="${c.id}">
+      ${c.tag ? `<span class="ptag">${c.tag}</span>` : ''}${img}<b>${c.name}</b>
+      <span class="cos-st">${on ? '장착 중' : owned ? '장착' : `<i class="gem"></i>${fmt(c.price)}`}</span></button>`;
+  }).join('');
   syncGems();
 }
-function buy(act: string) {
-  let cost = 0;
-  if (act === 'odds') cost = Meta.ODDS_COST[save.oddsLv];
-  else if (act === 'atk') cost = Meta.atkCost(save.atkLv);
-  else cost = Meta.SKILL_COST[save.skillLv[+act.slice(5)]];
-  if (save.gems < cost) {
-    sfx.denied();
-    openShop();
-    return;
-  }
-  save.gems -= cost;
-  if (act === 'odds') save.oddsLv++;
-  else if (act === 'atk') save.atkLv++;
-  else save.skillLv[+act.slice(5)]++;
+function equip(id: string) {
+  const c = Meta.cosById(id);
+  const kind = c?.kind ?? dressTab;
+  if (kind === 'hat') save.hat[dressFam] = id || null;
+  else if (kind === 'skin') save.skin[dressFam] = id || null;
+  else save.fx = id || null;
   Meta.store(save);
-  sfx.reveal(2);
-  vibrate(20);
-  renderUp();
-  const card = $('upBody').querySelector('.up-card');
-  card?.classList.add('flashy');
+  sfx.pop(1.2);
+  refreshPortraits();
+  renderDress();
 }
-function openUp(tab?: string) {
-  if (tab) upTab = tab;
-  renderUp();
-  $('up').hidden = false;
-}
+
+// ---- shop + confirm ----
 function openShop() {
   $('packs').innerHTML = Meta.PACKS.map((p, i) => {
     const first = i === 0 && save.firstBuy;
@@ -1045,82 +1234,142 @@ function openShop() {
   syncGems();
   $('shop').hidden = false;
 }
-let pendingPack = -1;
+let onConfirm: (() => void) | null = null;
+function confirmBox(title: string, body: string, yes: string, fn: () => void) {
+  $('cfTitle').textContent = title;
+  $('cfBody').innerHTML = body;
+  $('cfYes').textContent = yes;
+  onConfirm = fn;
+  $('confirm').hidden = false;
+}
+
 function wireMeta() {
   syncGems();
-  $('upBtn').addEventListener('click', () => (sfx.tap(), openUp()));
+  $('dressBtn').addEventListener('click', () => (sfx.tap(), renderDress(), ($('dress').hidden = false)));
   $('shopBtn').addEventListener('click', () => (sfx.tap(), openShop()));
   $('gemTop').addEventListener('click', () => (sfx.tap(), openShop()));
-  document.querySelectorAll<HTMLElement>('[data-close]').forEach((x) => x.addEventListener('click', () => ((x.closest('.overlay') as HTMLElement).hidden = true)));
-  document.querySelectorAll<HTMLElement>('#up .tabs button').forEach((t) => t.addEventListener('click', () => ((upTab = t.dataset.tab!), sfx.tap(), renderUp())));
-  $('upBody').addEventListener('click', (ev) => {
-    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-buy]');
-    if (btn) buy(btn.dataset.buy!);
+  document.querySelectorAll<HTMLElement>('[data-close]').forEach((x) => x.addEventListener('click', () => ((x.closest('.overlay, .up-panel') as HTMLElement).hidden = true)));
+  document.querySelectorAll<HTMLElement>('#dress .tabs button').forEach((t) => t.addEventListener('click', () => ((dressTab = t.dataset.tab as Meta.CosKind), sfx.tap(), renderDress())));
+  $('dressFams').innerHTML = FAMS.map((f, i) => `<button style="--fc:#${f.color.toString(16).padStart(6, '0')}" data-fam="${i}"><img src="${pics[i]}" alt="${f.name}"></button>`).join('');
+  $('dressFams').addEventListener('click', (ev) => {
+    const bt = (ev.target as HTMLElement).closest<HTMLElement>('[data-fam]');
+    if (!bt) return;
+    dressFam = +bt.dataset.fam!;
+    sfx.tap();
+    renderDress();
+  });
+  $('dressGrid').addEventListener('click', (ev) => {
+    const bt = (ev.target as HTMLElement).closest<HTMLElement>('[data-cos], [data-equip]');
+    if (!bt) return;
+    if (bt.dataset.equip !== undefined) return equip('');
+    const c = Meta.cosById(bt.dataset.cos!)!;
+    if (save.owned.includes(c.id)) return equip(c.id);
+    if (save.gems < c.price) {
+      sfx.denied();
+      confirmBox('보석이 부족해요', `${c.name}에는 보석 <b>${fmt(c.price)}</b>개가 필요해요.`, '상점 가기', () => openShop());
+      return;
+    }
+    confirmBox(`${c.name}`, `보석 <b>${fmt(c.price)}</b>개로 구매할까요?<br><small>능력치에는 영향이 없는 꾸미기 아이템이에요.</small>`, '구매', () => {
+      save.gems -= c.price;
+      save.owned.push(c.id);
+      Meta.store(save);
+      sfx.win();
+      equip(c.id);
+    });
   });
   $('packs').addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-pack]');
     if (!btn) return;
-    pendingPack = +btn.dataset.pack!;
-    const p = Meta.PACKS[pendingPack];
-    const g = pendingPack === 0 && save.firstBuy ? p.gems * 2 : p.gems;
-    $('cfTitle').textContent = `${p.name} 구매`;
-    $('cfBody').innerHTML = `보석 <b>${fmt(g)}</b>개 · ₩${fmt(p.krw)}<br><small>테스트 결제라 실제로 돈이 나가지 않아요.</small>`;
-    $('confirm').hidden = false;
+    const i = +btn.dataset.pack!;
+    const p = Meta.PACKS[i];
+    const g = i === 0 && save.firstBuy ? p.gems * 2 : p.gems;
+    confirmBox(`${p.name} 구매`, `보석 <b>${fmt(g)}</b>개 · ₩${fmt(p.krw)}<br><small>테스트 결제라 실제로 돈이 나가지 않아요.</small>`, '구매', () => {
+      save.gems += g;
+      if (i === 0) save.firstBuy = false;
+      save.spentKrw += p.krw;
+      Meta.store(save);
+      sfx.win();
+      openShop();
+      if (!$('dress').hidden) renderDress();
+    });
   });
   $('cfNo').addEventListener('click', () => ($('confirm').hidden = true));
   $('cfYes').addEventListener('click', () => {
-    const p = Meta.PACKS[pendingPack];
-    if (!p) return;
-    save.gems += pendingPack === 0 && save.firstBuy ? p.gems * 2 : p.gems;
-    if (pendingPack === 0) save.firstBuy = false;
-    save.spentKrw += p.krw;
-    Meta.store(save);
     $('confirm').hidden = true;
-    sfx.win();
-    openShop();
-    if (!$('up').hidden) renderUp();
+    const fn = onConfirm;
+    onConfirm = null;
+    fn?.();
   });
   $('toLobby').addEventListener('click', () => {
     $('over').hidden = true;
+    app.classList.remove('vs');
     $('start').classList.remove('hide');
-    openUp();
+  });
+  // in-run sugar upgrades
+  $('upIn').addEventListener('click', () => {
+    if (!running) return;
+    sfx.tap();
+    $('upPanel').hidden = !$('upPanel').hidden;
+    renderUpPanel();
+  });
+  $('upGrid').addEventListener('click', (ev) => {
+    const bt = (ev.target as HTMLElement).closest<HTMLElement>('[data-up]');
+    if (!bt || !running) return;
+    if (!b.upgrade(bt.dataset.up as UpgradeKind)) sfx.denied();
   });
 }
 
 // ----------------------------------------------------------------------------- portraits (render the toys to images for the DOM UI)
-function portraits() {
+const pr = (() => {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(256, 256);
   r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 0.92;
   const sc = new THREE.Scene();
   sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
   sc.environmentIntensity = 0.45;
   sc.add(new THREE.HemisphereLight(0xfff0f6, 0xffc9a8, 0.5));
   const d = new THREE.DirectionalLight(0xffffff, 2.0);
-  r.toneMappingExposure = 0.92;
   d.position.set(-2, 4, 5);
   sc.add(d);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
-  const out: string[] = [];
-  const shoot = (obj: THREE.Object3D, y: number, dist: number) => {
-    sc.add(obj);
-    cam.position.set(0.6, y + 0.35, dist);
-    cam.lookAt(0, y, 0);
-    r.render(sc, cam);
-    out.push(r.domElement.toDataURL('image/png'));
-    sc.remove(obj);
-  };
-  for (let f = 0; f < 4; f++) {
-    const m = makeFairy(f as Fam, 0);
+  return { r, sc, cam, cache: new Map<string, string>() };
+})();
+/** Render a fairy (fam 0-3, with a cosmetic look) or the ant (fam -1) to a data URL. Cached. */
+function portrait(fam: number, lk?: { skin: string | null; hat: string | null }) {
+  const key = `${fam}|${lk?.skin ?? ''}|${lk?.hat ?? ''}`;
+  const hit = pr.cache.get(key);
+  if (hit) return hit;
+  let obj: THREE.Object3D, y = 0.5, dist = 3.1;
+  if (fam < 0) {
+    const ant = new THREE.Group();
+    ant.add(new THREE.Mesh(M.antBodyGeo, M.toyMat), new THREE.Mesh(M.antLegGeo, M.toyMat));
+    ant.rotation.y = 0.5;
+    obj = ant;
+    y = 0.45;
+    dist = 2.6;
+  } else {
+    const m = makeFairy(fam as Fam, 0, lk ?? { skin: null, hat: null }, false);
     m.g.rotation.y = 0.12;
-    shoot(m.g, 0.5, 3.1);
+    obj = m.g;
+    if (lk?.hat) {
+      y = 0.62;
+      dist = 3.5;
+    }
   }
-  const ant = new THREE.Group();
-  ant.add(new THREE.Mesh(M.antBodyGeo, M.toyMat), new THREE.Mesh(M.antLegGeo, M.toyMat));
-  ant.rotation.y = 0.5;
-  shoot(ant, 0.45, 2.6);
-  r.dispose();
-  return out;
+  pr.sc.add(obj);
+  pr.cam.position.set(0.6, y + 0.35, dist);
+  pr.cam.lookAt(0, y, 0);
+  pr.r.render(pr.sc, pr.cam);
+  const url = pr.r.domElement.toDataURL('image/png');
+  pr.sc.remove(obj);
+  pr.cache.set(key, url);
+  return url;
+}
+function refreshPortraits() {
+  pics = [0, 1, 2, 3].map((f) => portrait(f, look(f)));
+  $('heroRow').innerHTML = pics.map((src, i) => `<img src="${src}" style="--d:${i * 0.18}s" alt="">`).join('');
+  document.querySelectorAll<HTMLImageElement>('.top-btn img').forEach((im, i) => (im.src = pics[i]));
 }
 
 // ----------------------------------------------------------------------------- loop
@@ -1130,11 +1379,33 @@ let t = 0;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   t += dt;
+  tNow = t;
   if (running) {
     acc += dt * speed;
     while (acc >= STEP) {
       b.step(STEP);
       acc -= STEP;
+    }
+    if (ai && running) {
+      // the AI opponent plays in lockstep; kills on each side become ants on the other
+      const steps = Math.round(dt * speed / STEP);
+      for (let k = 0; k < steps && !ai.over; k++) ai.step(STEP);
+      aiThink -= dt * speed;
+      if (aiThink <= 0) {
+        aiThink = 0.7;
+        botThink(ai);
+      }
+      ai.drain();
+      if (b.outgoing > 0) {
+        ai.receive(b.outgoing);
+        sentPulse(b.outgoing);
+        b.outgoing = 0;
+      }
+      if (ai.outgoing > 0) {
+        b.receive(ai.outgoing);
+        ai.outgoing = 0;
+      }
+      if (ai.over && running) endVersus(!ai.won || b.stats.kills >= ai.stats.kills);
     }
     for (const e of b.drain()) handle(e);
   }
@@ -1202,6 +1473,7 @@ function frame() {
       v.mat.emissiveIntensity = v.flash * 0.9;
       v.mat.color.setRGB(1, 1, 1);
       if (e.slowT > 0) v.mat.color.setRGB(0.75, 1, 0.92);
+      if (e.sent) v.mat.color.setRGB(1.35, 0.62, 0.66);
       if (frozen) v.mat.color.setRGB(0.55, 0.85, 1.25);
       const sc = v.g.scale.x + (v.base - v.g.scale.x) * Math.min(1, dt * 12);
       v.g.scale.setScalar(sc);
@@ -1228,17 +1500,22 @@ function frame() {
       live.add(s.id);
       let m = shots.get(s.id);
       if (!m) {
-        m = new THREE.Mesh(shotGeo, shotMats[s.fam]);
+        m = makeShotMesh(s.fam);
         m.scale.setScalar(shotSize[s.fam] * (1 + s.grade * 0.15) * (s.skill && s.fam === 0 ? 2.6 : 1));
         scene.add(m);
         shots.set(s.id, m);
       }
       m.position.copy(toW(s.x, s.y, 0.62));
-      trail(m.position, FAMS[s.fam].color, shotSize[s.fam] * 0.7);
+      if (m.userData.own) {
+        m.quaternion.copy(camera.quaternion);
+        if (save.fx === 'rainbow') (m.material as THREE.MeshBasicMaterial).color.setHex(fxColor(s.fam)).multiplyScalar(3);
+      }
+      trail(m.position, fxColor(s.fam, s.id), shotSize[s.fam] * 0.7);
     }
     for (const [id, m] of shots)
       if (!live.has(id)) {
         scene.remove(m);
+        if (m.userData.own) (m.material as THREE.Material).dispose();
         shots.delete(id);
       }
     updateHud();
@@ -1269,15 +1546,18 @@ async function boot() {
   }
   resize();
   addEventListener('resize', resize);
-  pics = portraits();
-  buildHud(pics.slice(0, 4), pics[4]);
-  $('heroRow').innerHTML = pics.slice(0, 4).map((src, i) => `<img src="${src}" style="--d:${i * 0.18}s" alt="">`).join('');
+  refreshPortraits();
+  buildHud(pics.slice(0, 4), portrait(-1));
   wireMeta();
   // show a few toys on the board behind the title screen
   [[6, 0], [8, 2], [12, 1], [13, 3]].forEach(([s, f]) => spawnUnit(s, f as Fam, 0, 'merge'));
   $('startBtn').addEventListener('click', () => {
     unlockAudio();
-    newGame();
+    newGame('solo');
+  });
+  $('vsBtn').addEventListener('click', () => {
+    unlockAudio();
+    newGame('vs');
   });
   $('again').addEventListener('click', () => newGame());
   requestAnimationFrame(frame);
