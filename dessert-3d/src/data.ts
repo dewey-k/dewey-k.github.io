@@ -17,10 +17,10 @@ export interface FamDef {
 }
 
 export const FAMS: FamDef[] = [
-  { id: 'berry', name: '딸기', role: '강한 한 방', color: 0xff5c7a, dark: 0xc23656, dmg: 14, cd: 0.9, range: 340, splash: 0, slow: 0, crit: 0.15 },
-  { id: 'lemon', name: '레몬', role: '빠른 연사', color: 0xffd94a, dark: 0xd9a514, dmg: 4.2, cd: 0.28, range: 310, splash: 0, slow: 0, crit: 0.05 },
-  { id: 'mint', name: '민트', role: '범위 감속', color: 0x7fe0c4, dark: 0x3fa98b, dmg: 5, cd: 1.1, range: 330, splash: 95, slow: 0.45, crit: 0 },
-  { id: 'choco', name: '초코', role: '광역 폭발', color: 0x9a5a3c, dark: 0x5e331f, dmg: 11, cd: 1.7, range: 370, splash: 135, slow: 0, crit: 0 },
+  { id: 'berry', name: '딸기', role: '강한 한 방', color: 0xff5c7a, dark: 0xc23656, dmg: 14, cd: 0.9, range: 430, splash: 0, slow: 0, crit: 0.15 },
+  { id: 'lemon', name: '레몬', role: '빠른 연사', color: 0xffd94a, dark: 0xd9a514, dmg: 4.2, cd: 0.28, range: 400, splash: 0, slow: 0, crit: 0.05 },
+  { id: 'mint', name: '민트', role: '범위 감속', color: 0x7fe0c4, dark: 0x3fa98b, dmg: 5, cd: 1.1, range: 420, splash: 95, slow: 0.45, crit: 0 },
+  { id: 'choco', name: '초코', role: '광역 폭발', color: 0x9a5a3c, dark: 0x5e331f, dmg: 11, cd: 1.7, range: 460, splash: 135, slow: 0, crit: 0 },
 ];
 
 export interface GradeDef {
@@ -42,6 +42,29 @@ export const GRADES: GradeDef[] = [
 /** Summon odds per grade. Shown to the player verbatim (probability disclosure). */
 export const SUMMON_ODDS = [0.86, 0.12, 0.018, 0.002, 0];
 
+/** Summon odds by "소환 확률 강화" level (paid meta upgrade). Every row sums to 1 and is disclosed in-game. */
+export const ODDS_TABLE: number[][] = [
+  [0.86, 0.12, 0.018, 0.002, 0],
+  [0.82, 0.15, 0.026, 0.004, 0],
+  [0.78, 0.18, 0.033, 0.006, 0.001],
+  [0.74, 0.21, 0.04, 0.009, 0.001],
+  [0.7, 0.24, 0.047, 0.011, 0.002],
+  [0.66, 0.27, 0.054, 0.013, 0.003],
+];
+
+/** Unique skill per family; numbers scale with the skill's meta level (0..SKILL_MAX). */
+export const SKILL_MAX = 5;
+export const SKILLS = [
+  { name: '딸기 폭탄', short: '확률로 거대 딸기를 던져 한 마리에게 큰 피해',
+    chance: (lv: number) => 0.1 + 0.035 * lv, mul: (lv: number) => 4 + 1.5 * lv },
+  { name: '레몬 난사', short: '확률로 주변 적들에게 레몬을 연속 발사',
+    chance: (lv: number) => 0.12 + 0.04 * lv, extra: (lv: number) => 3 + Math.floor(lv / 2) },
+  { name: '얼음 민트', short: '확률로 맞은 곳 주변의 적을 얼려 멈춤',
+    chance: (lv: number) => 0.12 + 0.03 * lv, freeze: (lv: number) => 0.9 + 0.25 * lv, radius: 150 },
+  { name: '초코 메테오', short: '일정 공격마다 하늘에서 초코 메테오 낙하',
+    every: (lv: number) => 6 - Math.floor(lv / 2), mul: (lv: number) => 5 + 1.5 * lv, radius: 210 },
+] as const;
+
 export const COLS = 5;
 export const ROWS = 4;
 export const SLOTS = COLS * ROWS;
@@ -51,17 +74,19 @@ export const WAVES = 15;
 export const WAVE_TIME = 20;
 export const BOSS_WAVES = new Set([5, 10, 15]);
 
-export const START_SUGAR = 100;
+export const START_SUGAR = 80;
 export const summonCost = (n: number) => 20 + n;
 export const KILL_SUGAR = 2;
 export const BOSS_SUGAR = 40;
 export const WAVE_SUGAR = 10;
 
-export const enemyHp = (wave: number) => 11 * Math.pow(1.31, wave - 1);
-export const BOSS_HP_MUL = 15;
-export const ENEMY_SPEED = 95;
+/** Balance knobs (kept in one object so the headless sim can sweep them). */
+export const TUNE = { hpBase: 36, hpGrow: 1.355, bossMul: 16, finalBossMul: 12 };
+export const enemyHp = (wave: number) => TUNE.hpBase * Math.pow(TUNE.hpGrow, wave - 1);
+export const bossHpMul = (wave: number) => (wave >= WAVES ? TUNE.finalBossMul : TUNE.bossMul);
+export const ENEMY_SPEED = 110;
 export const BOSS_SPEED = 55;
-export const waveCount = (wave: number) => (BOSS_WAVES.has(wave) ? 8 + wave : 14 + wave * 2);
+export const waveCount = (wave: number) => (BOSS_WAVES.has(wave) ? 10 + wave : 18 + wave * 2);
 
 // ---- logical layout (1080 x 1920) ----
 export const W = 1080;

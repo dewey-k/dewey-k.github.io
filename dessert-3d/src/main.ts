@@ -9,7 +9,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Battle, type BattleEvent } from './battle';
-import { CELL, COLS, ENEMY_LIMIT, FAMS, type Fam, GRADES, GRID_X, GRID_Y, PATH, ROWS, SLOTS, SUMMON_ODDS, WAVES, WAVE_TIME, slotPos } from './data';
+import { CELL, COLS, ENEMY_LIMIT, FAMS, type Fam, GRADES, GRID_X, GRID_Y, ODDS_TABLE, PATH, ROWS, SKILLS, SLOTS, WAVES, WAVE_TIME, slotPos } from './data';
+import * as Meta from './meta';
 import { isMuted, setMuted, sfx, unlockAudio, vibrate } from './sfx';
 import * as M from './models';
 
@@ -395,6 +396,8 @@ const shotGeo = new THREE.SphereGeometry(1, 16, 12);
 const shotMats = FAMS.map((f) => new THREE.MeshBasicMaterial({ color: new THREE.Color(f.color).multiplyScalar(3.4), toneMapped: false }));
 const shotSize = [0.13, 0.08, 0.12, 0.17];
 const shots = new Map<number, THREE.Mesh>();
+const meteorGeo = new THREE.IcosahedronGeometry(0.42, 2);
+const meteorMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3a2a, roughness: 0.35, clearcoat: 1, emissive: 0xff7a1a, emissiveIntensity: 0.35 });
 
 // ----------------------------------------------------------------------------- particles
 const PMAX = 900;
@@ -526,6 +529,10 @@ let running = false;
 let acc = 0;
 let comboN = 0, comboT = 0;
 let shownArmed: number = -2;
+let save = Meta.load();
+let speed = localStorage.getItem('dessert3d.speed') === '2' ? 2 : 1;
+const skillFloatT = [0, 0, 0, 0];
+const meteorMeshes = new Map<number, { m: THREE.Mesh; t: number; from: THREE.Vector3; to: THREE.Vector3 }>();
 
 function newGame() {
   for (let i = 0; i < SLOTS; i++) removeUnit(i);
@@ -534,11 +541,17 @@ function newGame() {
     scene.remove(m);
     shots.delete(id);
   }
-  b = new Battle({ seed: SEED + Math.floor(Math.random() * 1000), atkMul: 1, bonusSugar: DEBUG_SUGAR });
+  b = new Battle({
+    seed: SEED + Math.floor(Math.random() * 1000), atkMul: Meta.atkMul(save.atkLv), bonusSugar: DEBUG_SUGAR,
+    odds: ODDS_TABLE[save.oddsLv], skillLv: save.skillLv,
+  });
+  for (const [, mm] of meteorMeshes) scene.remove(mm.m);
+  meteorMeshes.clear();
   running = true;
   shownArmed = -2;
   acc = 0;
   $('over').hidden = true;
+  $('start').classList.add('hide');
   banner('WAVE 1', 'wave');
   sfx.wave();
   (window as unknown as { __b: Battle }).__b = b;
@@ -638,6 +651,63 @@ function handle(e: BattleEvent) {
       } else sfx.kill();
       break;
     }
+    case 'skill': {
+      const v = units[e.slot];
+      if (v) v.kick = 1.4;
+      const now = performance.now();
+      if (now - skillFloatT[e.fam] > 900) {
+        skillFloatT[e.fam] = now;
+        floatText(slotW(e.slot).setY(1.5), SKILLS[e.fam].name + '!', `skill f${e.fam}`, true);
+      }
+      if (e.fam === 3) {
+        const to = toW(e.x, e.y, 0.3);
+        const from = to.clone().add(new THREE.Vector3(-1.2, 7, -1.5));
+        const m = new THREE.Mesh(meteorGeo, meteorMat);
+        m.position.copy(from);
+        m.castShadow = true;
+        scene.add(m);
+        meteorMeshes.set(e.id, { m, t: 0, from, to });
+        sfx.charge(4);
+      } else if (e.fam === 0) sfx.crit();
+      else if (e.fam === 1) sfx.coin(2);
+      break;
+    }
+    case 'meteor': {
+      const mm = meteorMeshes.get(e.id);
+      if (mm) {
+        scene.remove(mm.m);
+        meteorMeshes.delete(e.id);
+      }
+      const at = toW(e.x, e.y);
+      shock(at, 0xff9a3c, SKILLS[3].radius * S * 1.15, 0.5);
+      shock(at, 0x9a5a3c, SKILLS[3].radius * S * 0.7, 0.35);
+      burst(at.clone().setY(0.4), 46, [0x7a4330, 0xff9a3c, 0xffe28a, 0xffffff], 5, 0.1, 10, 0.8, 4);
+      shake = Math.max(shake, 0.22);
+      sfx.bossDown();
+      vibrate(30);
+      break;
+    }
+    case 'freeze': {
+      const at = toW(e.x, e.y);
+      shock(at, 0x9be8ff, SKILLS[2].radius * S, 0.45);
+      burst(at.clone().setY(0.4), 18, [0xc8f4ff, 0xffffff, 0x7fd8ff], 2.6, 0.06, 3, 0.7, 1.5);
+      break;
+    }
+    case 'move': {
+      const va = units[e.to], vb = units[e.from];
+      // battle already swapped; views still sit at their old slots
+      units[e.to] = vb;
+      units[e.from] = va;
+      for (const [slot, v] of [[e.to, vb], [e.from, va]] as const) {
+        setPlate(slot, v ? v.grade : -1);
+        if (!v) continue;
+        const st = v.g.position.clone();
+        const home = slotW(slot).setY(0.12);
+        tween(0.18, (k) => v.g.position.lerpVectors(st, home, 1 - Math.pow(1 - k, 3)));
+      }
+      sfx.pop(0.8);
+      break;
+    }
     case 'wave':
       if (e.n > 1 || e.boss) {
         banner(e.boss ? `WAVE ${e.n} · 보스 등장!` : `WAVE ${e.n}`, e.boss ? 'boss' : 'wave');
@@ -654,6 +724,7 @@ function handle(e: BattleEvent) {
     }
     case 'end':
       running = false;
+      settleRun(e.won);
       later(0.9, () => showOver(e.won));
       e.won ? sfx.win() : sfx.lose();
       break;
@@ -744,11 +815,14 @@ function endDrag(ev: PointerEvent) {
     b.merge(from, to);
     return;
   }
+  if (to >= 0 && to !== from && b.move(from, to)) {
+    for (const ev2 of b.drain()) handle(ev2);
+    return;
+  }
   if (v) {
     const home = slotW(from).setY(0.12);
     const st = v.g.position.clone();
     tween(0.16, (k) => v.g.position.lerpVectors(st, home, 1 - Math.pow(1 - k, 3)));
-    if (to >= 0 && to !== from && units[to]) sfx.denied();
   }
 }
 canvas.addEventListener('pointerup', endDrag);
@@ -794,9 +868,24 @@ function buildHud(portraits: string[], antIcon: string) {
     setMuted(!isMuted());
     syncMute();
   });
-  $('oddsBtn').addEventListener('click', () => ($('odds').hidden = false));
+  $('oddsBtn').addEventListener('click', () => {
+    const odds = b ? b.odds : ODDS_TABLE[save.oddsLv];
+    $('oddsBody').innerHTML = GRADES.map((g, i) => `<tr><td><i style="background:${g.css}"></i>${g.name}</td><td>${(odds[i] * 100).toFixed(1)}%</td></tr>`).join('');
+    $('odds').hidden = false;
+  });
   $('oddsClose').addEventListener('click', () => ($('odds').hidden = true));
-  $('oddsBody').innerHTML = GRADES.map((g, i) => `<tr><td><i style="background:${g.css}"></i>${g.name}</td><td>${(SUMMON_ODDS[i] * 100).toFixed(1)}%</td></tr>`).join('');
+  const sp = $('speed');
+  const syncSpeed = () => {
+    sp.querySelector('b')!.textContent = `×${speed}`;
+    sp.classList.toggle('fast', speed === 2);
+  };
+  syncSpeed();
+  sp.addEventListener('click', () => {
+    speed = speed === 2 ? 1 : 2;
+    localStorage.setItem('dessert3d.speed', String(speed));
+    syncSpeed();
+    sfx.tap();
+  });
 }
 
 function updateHud() {
@@ -834,7 +923,168 @@ function showOver(won: boolean) {
     ['합성', fmt(st.merges)],
     ['전투력', fmt(b.power)],
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('overGems').textContent = `+${Meta.gemsForRun(b.wave, won)}`;
+  const canUp = cheapestUpgrade();
+  $('overHint').textContent = won ? '보석으로 요정을 더 강하게 만들어 보세요' : canUp ? `보석 ${fmt(canUp)}개면 강화할 수 있어요` : '강화하면 더 멀리 갈 수 있어요';
   $('over').hidden = false;
+}
+
+// ----------------------------------------------------------------------------- meta: lobby, upgrades, shop
+let pics: string[] = [];
+function settleRun(won: boolean) {
+  save.gems += Meta.gemsForRun(b.wave, won);
+  save.best = Math.max(save.best, won ? WAVES + 1 : b.wave);
+  save.runs++;
+  if (won) save.wins++;
+  Meta.store(save);
+  syncGems();
+}
+function syncGems() {
+  $('gems').textContent = fmt(save.gems);
+  document.querySelectorAll('.gemsNow').forEach((el) => (el.textContent = fmt(save.gems)));
+  $('bestWave').textContent = save.best > WAVES ? '전체 클리어' : save.best ? `WAVE ${save.best}` : '첫 도전!';
+}
+function cheapestUpgrade() {
+  const c: number[] = [];
+  if (save.oddsLv < Meta.ODDS_MAX) c.push(Meta.ODDS_COST[save.oddsLv]);
+  if (save.atkLv < Meta.ATK_MAX) c.push(Meta.atkCost(save.atkLv));
+  save.skillLv.forEach((l) => l < Meta.SKILL_MAX && c.push(Meta.SKILL_COST[l]));
+  const m = Math.min(...c);
+  return m > save.gems ? m - save.gems : 0;
+}
+let upTab = 'odds';
+const pct = (x: number) => `${(x * 100).toFixed(x < 0.01 && x > 0 ? 1 : x < 0.1 ? 1 : 0)}%`;
+function buyBtn(cost: number, maxed: boolean, act: string) {
+  if (maxed) return `<button class="buy max" disabled>MAX</button>`;
+  return `<button class="buy ${save.gems < cost ? 'poor' : ''}" data-buy="${act}"><i class="gem"></i>${fmt(cost)}</button>`;
+}
+function pips(lv: number, max: number) {
+  return `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+function renderUp() {
+  document.querySelectorAll<HTMLElement>('#up .tabs button').forEach((t) => t.classList.toggle('on', t.dataset.tab === upTab));
+  const body = $('upBody');
+  if (upTab === 'odds') {
+    const lv = save.oddsLv, cur = ODDS_TABLE[lv], nxt = ODDS_TABLE[Math.min(lv + 1, Meta.ODDS_MAX)];
+    body.innerHTML = `
+      <div class="up-card wide">
+        <div class="up-h"><b>소환 확률 강화</b><span>Lv ${lv} / ${Meta.ODDS_MAX}</span></div>
+        ${pips(lv, Meta.ODDS_MAX)}
+        <p class="desc">높은 등급 요정이 나올 확률이 올라가요.</p>
+        <table class="odds-cmp"><thead><tr><th>등급</th><th>현재</th><th>${lv < Meta.ODDS_MAX ? '다음' : ''}</th></tr></thead><tbody>
+        ${GRADES.map((g, i) => `<tr><td><i style="background:${g.css}"></i>${g.name}</td><td>${pct(cur[i])}</td><td class="${nxt[i] > cur[i] ? 'up' : nxt[i] < cur[i] ? 'down' : ''}">${lv < Meta.ODDS_MAX ? pct(nxt[i]) : ''}</td></tr>`).join('')}
+        </tbody></table>
+        ${buyBtn(Meta.ODDS_COST[lv] ?? 0, lv >= Meta.ODDS_MAX, 'odds')}
+      </div>`;
+  } else if (upTab === 'atk') {
+    const lv = save.atkLv;
+    body.innerHTML = `
+      <div class="up-card wide">
+        <div class="up-h"><b>전체 공격력 강화</b><span>Lv ${lv} / ${Meta.ATK_MAX}</span></div>
+        <div class="atk-big">+${Math.round((Meta.atkMul(lv) - 1) * 100)}%${lv < Meta.ATK_MAX ? `<small>→ +${Math.round((Meta.atkMul(lv + 1) - 1) * 100)}%</small>` : ''}</div>
+        <div class="bar"><i style="width:${(lv / Meta.ATK_MAX) * 100}%"></i></div>
+        <p class="desc">모든 요정의 공격력이 올라가요. 모든 판에 계속 적용돼요.</p>
+        <div class="hero-mini">${pics.slice(0, 4).map((p) => `<img src="${p}" alt="">`).join('')}</div>
+        ${buyBtn(Meta.atkCost(lv), lv >= Meta.ATK_MAX, 'atk')}
+      </div>`;
+  } else {
+    body.innerHTML = SKILLS.map((k, f) => {
+      const lv = save.skillLv[f];
+      const n = Math.min(lv + 1, Meta.SKILL_MAX);
+      const stat =
+        f === 0 ? `발동 ${pct(SKILLS[0].chance(lv))} · 피해 ×${SKILLS[0].mul(lv)}${lv < Meta.SKILL_MAX ? ` <em>→ ${pct(SKILLS[0].chance(n))} · ×${SKILLS[0].mul(n)}</em>` : ''}`
+        : f === 1 ? `발동 ${pct(SKILLS[1].chance(lv))} · ${SKILLS[1].extra(lv)}연발${lv < Meta.SKILL_MAX ? ` <em>→ ${pct(SKILLS[1].chance(n))} · ${SKILLS[1].extra(n)}연발</em>` : ''}`
+        : f === 2 ? `발동 ${pct(SKILLS[2].chance(lv))} · ${SKILLS[2].freeze(lv).toFixed(2)}초 빙결${lv < Meta.SKILL_MAX ? ` <em>→ ${pct(SKILLS[2].chance(n))} · ${SKILLS[2].freeze(n).toFixed(2)}초</em>` : ''}`
+        : `${SKILLS[3].every(lv)}회 공격마다 · 피해 ×${SKILLS[3].mul(lv)}${lv < Meta.SKILL_MAX ? ` <em>→ ${SKILLS[3].every(n)}회 · ×${SKILLS[3].mul(n)}</em>` : ''}`;
+      return `<div class="up-card skill" style="--fc:#${FAMS[f].color.toString(16).padStart(6, '0')}">
+        <img src="${pics[f]}" alt="">
+        <div class="sk-main"><div class="up-h"><b>${k.name}</b><span>Lv ${lv}</span></div>${pips(lv, Meta.SKILL_MAX)}<p class="desc">${k.short}</p><p class="stat">${stat}</p></div>
+        ${buyBtn(Meta.SKILL_COST[lv] ?? 0, lv >= Meta.SKILL_MAX, `skill${f}`)}
+      </div>`;
+    }).join('');
+  }
+  syncGems();
+}
+function buy(act: string) {
+  let cost = 0;
+  if (act === 'odds') cost = Meta.ODDS_COST[save.oddsLv];
+  else if (act === 'atk') cost = Meta.atkCost(save.atkLv);
+  else cost = Meta.SKILL_COST[save.skillLv[+act.slice(5)]];
+  if (save.gems < cost) {
+    sfx.denied();
+    openShop();
+    return;
+  }
+  save.gems -= cost;
+  if (act === 'odds') save.oddsLv++;
+  else if (act === 'atk') save.atkLv++;
+  else save.skillLv[+act.slice(5)]++;
+  Meta.store(save);
+  sfx.reveal(2);
+  vibrate(20);
+  renderUp();
+  const card = $('upBody').querySelector('.up-card');
+  card?.classList.add('flashy');
+}
+function openUp(tab?: string) {
+  if (tab) upTab = tab;
+  renderUp();
+  $('up').hidden = false;
+}
+function openShop() {
+  $('packs').innerHTML = Meta.PACKS.map((p, i) => {
+    const first = i === 0 && save.firstBuy;
+    return `<button class="pack" data-pack="${i}">
+      ${p.tag && (i !== 0 || save.firstBuy) ? `<span class="ptag">${p.tag}</span>` : ''}
+      <span class="gem-stack">${'<i class="gem"></i>'.repeat(Math.min(5, i + 1))}</span>
+      <b>${fmt(first ? p.gems * 2 : p.gems)}</b>
+      <span class="pname">${p.name}</span>
+      <span class="price">₩${fmt(p.krw)}</span>
+    </button>`;
+  }).join('');
+  syncGems();
+  $('shop').hidden = false;
+}
+let pendingPack = -1;
+function wireMeta() {
+  syncGems();
+  $('upBtn').addEventListener('click', () => (sfx.tap(), openUp()));
+  $('shopBtn').addEventListener('click', () => (sfx.tap(), openShop()));
+  $('gemTop').addEventListener('click', () => (sfx.tap(), openShop()));
+  document.querySelectorAll<HTMLElement>('[data-close]').forEach((x) => x.addEventListener('click', () => ((x.closest('.overlay') as HTMLElement).hidden = true)));
+  document.querySelectorAll<HTMLElement>('#up .tabs button').forEach((t) => t.addEventListener('click', () => ((upTab = t.dataset.tab!), sfx.tap(), renderUp())));
+  $('upBody').addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-buy]');
+    if (btn) buy(btn.dataset.buy!);
+  });
+  $('packs').addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-pack]');
+    if (!btn) return;
+    pendingPack = +btn.dataset.pack!;
+    const p = Meta.PACKS[pendingPack];
+    const g = pendingPack === 0 && save.firstBuy ? p.gems * 2 : p.gems;
+    $('cfTitle').textContent = `${p.name} 구매`;
+    $('cfBody').innerHTML = `보석 <b>${fmt(g)}</b>개 · ₩${fmt(p.krw)}<br><small>테스트 결제라 실제로 돈이 나가지 않아요.</small>`;
+    $('confirm').hidden = false;
+  });
+  $('cfNo').addEventListener('click', () => ($('confirm').hidden = true));
+  $('cfYes').addEventListener('click', () => {
+    const p = Meta.PACKS[pendingPack];
+    if (!p) return;
+    save.gems += pendingPack === 0 && save.firstBuy ? p.gems * 2 : p.gems;
+    if (pendingPack === 0) save.firstBuy = false;
+    save.spentKrw += p.krw;
+    Meta.store(save);
+    $('confirm').hidden = true;
+    sfx.win();
+    openShop();
+    if (!$('up').hidden) renderUp();
+  });
+  $('toLobby').addEventListener('click', () => {
+    $('over').hidden = true;
+    $('start').classList.remove('hide');
+    openUp();
+  });
 }
 
 // ----------------------------------------------------------------------------- portraits (render the toys to images for the DOM UI)
@@ -881,7 +1131,7 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   t += dt;
   if (running) {
-    acc += dt;
+    acc += dt * speed;
     while (acc >= STEP) {
       b.step(STEP);
       acc -= STEP;
@@ -944,13 +1194,15 @@ function frame() {
         v.g.rotation.y += dy * Math.min(1, dt * 12);
       }
       v.last.copy(p);
-      const hop = Math.abs(Math.sin(t * (e.slowT > 0 ? 7 : 13) + v.phase));
+      const frozen = e.stunT > 0;
+      const hop = frozen ? 0 : Math.abs(Math.sin(t * (e.slowT > 0 ? 7 : 13) + v.phase));
       v.g.position.set(p.x, 0.13 + hop * 0.07, p.z);
-      v.legs.rotation.x = Math.sin(t * 26 + v.phase) * 0.3;
+      if (!frozen) v.legs.rotation.x = Math.sin(t * 26 + v.phase) * 0.3;
       v.flash = Math.max(0, v.flash - dt * 7);
       v.mat.emissiveIntensity = v.flash * 0.9;
       v.mat.color.setRGB(1, 1, 1);
       if (e.slowT > 0) v.mat.color.setRGB(0.75, 1, 0.92);
+      if (frozen) v.mat.color.setRGB(0.55, 0.85, 1.25);
       const sc = v.g.scale.x + (v.base - v.g.scale.x) * Math.min(1, dt * 12);
       v.g.scale.setScalar(sc);
       v.bar.visible = e.hp < e.maxHp;
@@ -977,7 +1229,7 @@ function frame() {
       let m = shots.get(s.id);
       if (!m) {
         m = new THREE.Mesh(shotGeo, shotMats[s.fam]);
-        m.scale.setScalar(shotSize[s.fam] * (1 + s.grade * 0.15));
+        m.scale.setScalar(shotSize[s.fam] * (1 + s.grade * 0.15) * (s.skill && s.fam === 0 ? 2.6 : 1));
         scene.add(m);
         shots.set(s.id, m);
       }
@@ -990,6 +1242,12 @@ function frame() {
         shots.delete(id);
       }
     updateHud();
+  }
+  for (const [, mm] of meteorMeshes) {
+    mm.t = Math.min(1, mm.t + (dt * speed) / 0.55);
+    mm.m.position.lerpVectors(mm.from, mm.to, mm.t * mm.t);
+    mm.m.rotation.x += dt * 8;
+    trail(mm.m.position, 0xff9a3c, 0.16);
   }
   updateParts(dt);
   updateWaves(dt);
@@ -1011,16 +1269,14 @@ async function boot() {
   }
   resize();
   addEventListener('resize', resize);
-  const pics = portraits();
+  pics = portraits();
   buildHud(pics.slice(0, 4), pics[4]);
   $('heroRow').innerHTML = pics.slice(0, 4).map((src, i) => `<img src="${src}" style="--d:${i * 0.18}s" alt="">`).join('');
-  b = new Battle({ seed: SEED, atkMul: 1, bonusSugar: DEBUG_SUGAR });
-  updateHud();
+  wireMeta();
   // show a few toys on the board behind the title screen
   [[6, 0], [8, 2], [12, 1], [13, 3]].forEach(([s, f]) => spawnUnit(s, f as Fam, 0, 'merge'));
   $('startBtn').addEventListener('click', () => {
     unlockAudio();
-    $('start').classList.add('hide');
     newGame();
   });
   $('again').addEventListener('click', () => newGame());

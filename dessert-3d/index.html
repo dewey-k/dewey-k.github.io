@@ -16,6 +16,7 @@
         <b id="waveT">WAVE 1/15</b>
         <div class="wave-bar"><i id="waveBar"></i></div>
       </div>
+      <button class="round speed" id="speed" aria-label="게임 속도"><b>×1</b></button>
       <button class="round" id="mute" aria-label="소리 켜기/끄기">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="x" d="M16 9.5l5 5m0-5l-5 5" /></svg>
       </button>
@@ -40,16 +41,60 @@
       <button id="summon" class="summon"><span class="s-t">소환</span><span class="cost"><i class="cube"></i><b id="cost">20</b></span></button>
       <div class="foot">
         <button class="link" id="oddsBtn">확률 정보</button>
-        <span>같은 요정 두 마리를 드래그해서 합성</span>
+        <span>드래그: 같은 요정은 합성 · 빈 칸은 이동</span>
       </div>
     </footer>
 
     <section id="start" class="overlay start">
+      <div class="lobby-top">
+        <div class="pill best">최고 <b id="bestWave">-</b></div>
+        <button class="pill gem-pill" id="gemTop"><i class="gem"></i><b id="gems">0</b><span class="plus">+</span></button>
+      </div>
       <div class="logo"><span>말랑</span><span>디저트 수비대</span></div>
       <div class="hero-row" id="heroRow"></div>
       <p class="tag">요정을 소환하고, 합치고, 진열장을 지켜요</p>
       <button class="cta" id="startBtn">게임 시작</button>
-      <small>3D 룩 테스트 · 소리가 나와요</small>
+      <div class="lobby-row">
+        <button class="sub" id="upBtn"><span class="ico up"></span>강화</button>
+        <button class="sub" id="shopBtn"><span class="ico shop"></span>상점</button>
+      </div>
+      <small>테스트 버전 · 실제 결제는 일어나지 않아요</small>
+    </section>
+
+    <section id="up" class="overlay sheet-wrap" hidden>
+      <div class="sheet">
+        <header class="sheet-h">
+          <h2>강화</h2>
+          <div class="pill gem-pill sm"><i class="gem"></i><b class="gemsNow">0</b></div>
+          <button class="x" data-close aria-label="닫기">×</button>
+        </header>
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="odds" class="on">소환 확률</button>
+          <button role="tab" data-tab="atk">전체 강화</button>
+          <button role="tab" data-tab="skill">요정 스킬</button>
+        </nav>
+        <div class="sheet-body" id="upBody"></div>
+      </div>
+    </section>
+
+    <section id="shop" class="overlay sheet-wrap" hidden>
+      <div class="sheet">
+        <header class="sheet-h">
+          <h2>보석 상점</h2>
+          <div class="pill gem-pill sm"><i class="gem"></i><b class="gemsNow">0</b></div>
+          <button class="x" data-close aria-label="닫기">×</button>
+        </header>
+        <div class="packs" id="packs"></div>
+        <p class="note">테스트 결제예요. 실제 돈은 나가지 않아요.</p>
+      </div>
+    </section>
+
+    <section id="confirm" class="overlay" hidden>
+      <div class="card">
+        <h2 id="cfTitle">구매할까요?</h2>
+        <p id="cfBody"></p>
+        <div class="row2"><button class="cta ghost" id="cfNo">취소</button><button class="cta" id="cfYes">구매</button></div>
+      </div>
     </section>
 
     <section id="over" class="overlay" hidden>
@@ -57,7 +102,9 @@
         <h2 id="overTitle"></h2>
         <p id="overSub"></p>
         <div class="stats" id="overStats"></div>
-        <button class="cta" id="again">다시 하기</button>
+        <div class="earn"><i class="gem"></i><b id="overGems">+0</b> 획득</div>
+        <p class="hint" id="overHint"></p>
+        <div class="row2"><button class="cta ghost" id="toLobby">강화하기</button><button class="cta" id="again">다시 하기</button></div>
       </div>
     </section>
 

@@ -1,8 +1,8 @@
 // Pure battle logic (no Phaser): summon, merge, toppings, waves, combat.
 // The scene renders it and plays effects from the event queue.
 import {
-  BOSS_HP_MUL, BOSS_SPEED, BOSS_SUGAR, BOSS_WAVES, BOSS_WEIGHT, ENEMY_LIMIT, ENEMY_SPEED, FAMS, Fam, GRADES,
-  KILL_SUGAR, PATH_LEN, SLOTS, START_SUGAR, SUMMON_ODDS, WAVES, WAVE_SUGAR, WAVE_TIME, enemyHp, pathPos,
+  BOSS_SPEED, BOSS_SUGAR, BOSS_WAVES, BOSS_WEIGHT, ENEMY_LIMIT, ENEMY_SPEED, FAMS, Fam, GRADES,
+  KILL_SUGAR, ODDS_TABLE, PATH_LEN, SKILLS, SLOTS, START_SUGAR, WAVES, WAVE_SUGAR, WAVE_TIME, bossHpMul, enemyHp, pathPos,
   slotPos, summonCost, waveCount,
 } from './data';
 
@@ -27,6 +27,7 @@ export interface Unit {
   grade: number;
   cd: number;
   uid: number;
+  n: number; // attacks fired (choco meteor counter)
 }
 
 export interface Enemy {
@@ -39,6 +40,9 @@ export interface Enemy {
   speed: number;
   slowT: number;
   slowAmt: number;
+  stunT: number;
+  stunImmune: number;
+  incoming: number; // damage already in flight (overkill prevention)
   boss: boolean;
   alive: boolean;
 }
@@ -55,6 +59,17 @@ export interface Shot {
   crit: boolean;
   alive: boolean;
   id: number;
+  skill: boolean;
+  freeze: number;
+}
+
+export interface Meteor {
+  id: number;
+  x: number;
+  y: number;
+  t: number;
+  dmg: number;
+  grade: number;
 }
 
 export type BattleEvent =
@@ -65,12 +80,18 @@ export type BattleEvent =
   | { t: 'kill'; enemy: number; x: number; y: number; boss: boolean; sugar: number; fam: Fam }
   | { t: 'wave'; n: number; boss: boolean }
   | { t: 'topping'; fam: Fam; n: number }
+  | { t: 'skill'; fam: Fam; slot: number; x: number; y: number; id: number }
+  | { t: 'meteor'; id: number; x: number; y: number }
+  | { t: 'freeze'; x: number; y: number }
+  | { t: 'move'; from: number; to: number; swap: boolean }
   | { t: 'end'; won: boolean };
 
 export interface BattleOpts {
   seed: number;
   atkMul: number;
   bonusSugar: number;
+  odds?: number[];
+  skillLv?: number[];
 }
 
 export interface BattleStats {
@@ -105,10 +126,15 @@ export class Battle {
   private spawnT = 0;
   private nextId = 1;
   private atkMul: number;
+  readonly odds: number[];
+  readonly skillLv: number[];
+  meteors: Meteor[] = [];
 
   constructor(o: BattleOpts) {
     this.rng = new Rng(o.seed);
     this.atkMul = o.atkMul;
+    this.odds = o.odds ?? ODDS_TABLE[0];
+    this.skillLv = o.skillLv ?? [0, 0, 0, 0];
     this.sugar = START_SUGAR + o.bonusSugar;
     this.toppings = [1, 0, 0, 1]; // a starter pair so the twist shows up in the first minute
     this.startWave(1);
@@ -151,9 +177,9 @@ export class Battle {
 
   rollGrade() {
     let r = this.rng.next();
-    for (let g = 0; g < SUMMON_ODDS.length; g++) {
-      if (r < SUMMON_ODDS[g]) return g;
-      r -= SUMMON_ODDS[g];
+    for (let g = 0; g < this.odds.length; g++) {
+      if (r < this.odds[g]) return g;
+      r -= this.odds[g];
     }
     return 0;
   }
@@ -201,13 +227,23 @@ export class Battle {
     return true;
   }
 
+  /** Move a unit to an empty slot, or swap two units (positioning matters for range). */
+  move(a: number, b: number): boolean {
+    if (this.over || a === b || !this.units[a] || this.canMerge(a, b)) return false;
+    const t = this.units[b];
+    this.units[b] = this.units[a];
+    this.units[a] = t;
+    this.events.push({ t: 'move', from: a, to: b, swap: !!t });
+    return true;
+  }
+
   arm(f: Fam) {
     if (this.toppings[f] <= 0) return;
     this.armed = this.armed === f ? -1 : f;
   }
 
   private place(slot: number, fam: Fam, grade: number) {
-    this.units[slot] = { fam, grade, cd: 0.4 + this.rng.next() * 0.4, uid: this.nextId++ };
+    this.units[slot] = { fam, grade, cd: 0.4 + this.rng.next() * 0.4, uid: this.nextId++, n: 0 };
     this.stats.gradeCounts[grade]++;
     if (grade > this.stats.bestGrade) this.stats.bestGrade = grade;
     if (grade >= 3) this.stats.legendaries++;
@@ -225,11 +261,11 @@ export class Battle {
   }
 
   private spawnEnemy(boss: boolean) {
-    const hp = enemyHp(this.wave) * (boss ? BOSS_HP_MUL : 1);
+    const hp = enemyHp(this.wave) * (boss ? bossHpMul(this.wave) : 1);
     const p = pathPos(0);
     this.enemies.push({
       id: this.nextId++, hp, maxHp: hp, d: 0, x: p.x, y: p.y, speed: boss ? BOSS_SPEED : ENEMY_SPEED,
-      slowT: 0, slowAmt: 0, boss, alive: true,
+      slowT: 0, slowAmt: 0, stunT: 0, stunImmune: 0, incoming: 0, boss, alive: true,
     });
   }
 
@@ -251,6 +287,12 @@ export class Battle {
     // enemies walk the loop
     for (const e of this.enemies) {
       if (!e.alive) continue;
+      if (e.stunT > 0) {
+        e.stunT -= dt;
+        if (e.stunT <= 0) e.stunImmune = 1.6;
+        continue;
+      }
+      if (e.stunImmune > 0) e.stunImmune -= dt;
       let sp = e.speed;
       if (e.slowT > 0) {
         e.slowT -= dt;
@@ -279,16 +321,41 @@ export class Battle {
       u.cd = f.cd / g.spdMul;
       const crit = this.rng.next() < f.crit;
       const dmg = f.dmg * g.dmgMul * this.atkMul * (crit ? 2 : 1);
-      const shot: Shot = { fam: u.fam, grade: u.grade, x: sp.x, y: sp.y - 20, target: target.id, tx: target.x, ty: target.y, dmg, crit, alive: true, id: this.nextId++ };
-      this.shots.push(shot);
+      const shot = this.fire(u.fam, u.grade, sp.x, sp.y, target, dmg, crit);
       this.events.push({ t: 'shot', id: shot.id, slot: s });
+      u.n++;
+      this.skill(s, u, shot, target, sp.x, sp.y, f.range);
     }
+
+    // choco meteors land after a short fall
+    for (const m of this.meteors) {
+      m.t -= dt;
+      if (m.t > 0) continue;
+      const R = SKILLS[3].radius;
+      this.events.push({ t: 'meteor', id: m.id, x: m.x, y: m.y });
+      const fake: Shot = { fam: 3, grade: m.grade, x: m.x, y: m.y, target: -1, tx: m.x, ty: m.y, dmg: m.dmg, crit: true, alive: false, id: m.id, skill: true, freeze: 0 };
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        if ((e.x - m.x) ** 2 + (e.y - m.y) ** 2 > R * R) continue;
+        this.damage(e, m.dmg, fake, R);
+      }
+    }
+    this.meteors = this.meteors.filter((m) => m.t > 0);
 
     // shots home in
     const SHOT_SPEED = 1500;
     for (const sh of this.shots) {
       if (!sh.alive) continue;
-      const tgt = this.enemies.find((e) => e.id === sh.target && e.alive);
+      let tgt = this.enemies.find((e) => e.id === sh.target && e.alive);
+      if (!tgt && sh.target !== -1) {
+        // target died mid-flight: retarget the nearest live enemy instead of wasting the shot
+        const nt = this.pickTarget(sh.x, sh.y, 260);
+        if (nt) {
+          sh.target = nt.id;
+          nt.incoming += sh.dmg;
+          tgt = nt;
+        } else sh.target = -1;
+      }
       if (tgt) {
         sh.tx = tgt.x;
         sh.ty = tgt.y;
@@ -299,6 +366,7 @@ export class Battle {
       const stepLen = SHOT_SPEED * dt;
       if (dist <= stepLen + 4) {
         sh.alive = false;
+        if (tgt) tgt.incoming = Math.max(0, tgt.incoming - sh.dmg);
         this.impact(sh, tgt);
       } else {
         sh.x += (dx / dist) * stepLen;
@@ -323,22 +391,84 @@ export class Battle {
     }
   }
 
+  private fire(fam: Fam, grade: number, x: number, y: number, target: Enemy, dmg: number, crit: boolean) {
+    const shot: Shot = { fam, grade, x, y: y - 20, target: target.id, tx: target.x, ty: target.y, dmg, crit, alive: true, id: this.nextId++, skill: false, freeze: 0 };
+    this.shots.push(shot);
+    target.incoming += dmg;
+    return shot;
+  }
+
+  /** Unique family skills, rolled on each attack. */
+  private skill(slot: number, u: Unit, shot: Shot, target: Enemy, x: number, y: number, range: number) {
+    const lv = this.skillLv[u.fam];
+    const push = (tx: number, ty: number) => this.events.push({ t: 'skill', fam: u.fam, slot, x: tx, y: ty, id: shot.id });
+    if (u.fam === 0) {
+      const k = SKILLS[0];
+      if (this.rng.next() < k.chance(lv)) {
+        shot.dmg *= k.mul(lv);
+        shot.skill = true;
+        shot.crit = true;
+        push(target.x, target.y);
+      }
+    } else if (u.fam === 1) {
+      const k = SKILLS[1];
+      if (this.rng.next() < k.chance(lv)) {
+        const inRange = this.enemies.filter((e) => e.alive && (e.x - x) ** 2 + (e.y - y) ** 2 <= range * range);
+        const n = k.extra(lv);
+        for (let i = 0; i < n && inRange.length; i++) {
+          const t = inRange[i % inRange.length];
+          const sh = this.fire(1, u.grade, x, y, t, shot.dmg, false);
+          sh.skill = true;
+        }
+        push(target.x, target.y);
+      }
+    } else if (u.fam === 2) {
+      const k = SKILLS[2];
+      if (this.rng.next() < k.chance(lv)) {
+        shot.freeze = k.freeze(lv);
+        shot.skill = true;
+        push(target.x, target.y);
+      }
+    } else {
+      const k = SKILLS[3];
+      if (u.n % k.every(lv) === 0) {
+        const id = this.nextId++;
+        this.meteors.push({ id, x: target.x, y: target.y, t: 0.55, dmg: shot.dmg * k.mul(lv), grade: u.grade });
+        this.events.push({ t: 'skill', fam: 3, slot, x: target.x, y: target.y, id });
+      }
+    }
+  }
+
   private pickTarget(x: number, y: number, range: number): Enemy | null {
     // furthest along the path within range: the classic "first" targeting
+    // skip enemies that in-flight shots will already kill, unless nothing else is in range
     let best: Enemy | null = null;
+    let fallback: Enemy | null = null;
     const r2 = range * range;
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const dx = e.x - x;
       const dy = e.y - y;
       if (dx * dx + dy * dy > r2) continue;
-      if (!best || e.d > best.d || (e.boss && !best.boss)) best = e;
+      if (!fallback || e.d > fallback.d) fallback = e;
+      if (e.incoming >= e.hp) continue;
+      if (!best || (e.boss && !best.boss) || (e.boss === best.boss && e.d > best.d)) best = e;
     }
-    return best;
+    return best ?? fallback;
   }
 
   private impact(sh: Shot, tgt: Enemy | undefined) {
     const f = FAMS[sh.fam];
+    if (sh.freeze > 0) {
+      const R = SKILLS[2].radius;
+      this.events.push({ t: 'freeze', x: sh.tx, y: sh.ty });
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        if ((e.x - sh.tx) ** 2 + (e.y - sh.ty) ** 2 > R * R) continue;
+        if (e.stunImmune > 0) continue;
+        e.stunT = Math.max(e.stunT, e.boss ? sh.freeze * 0.4 : sh.freeze);
+      }
+    }
     if (f.splash > 0) {
       const r2 = f.splash * f.splash;
       for (const e of this.enemies) {
