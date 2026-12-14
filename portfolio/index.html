@@ -212,7 +212,7 @@ dialog[open]{animation:pop .45s cubic-bezier(.2,.9,.2,1)}
 
 /* contact */
 #contact{min-height:100svh;display:grid;align-items:center;text-align:center}
-.big{font:800 clamp(54px,12vw,180px)/.92 var(--kr);letter-spacing:-.06em;margin:0 0 28px}
+.big{font:800 clamp(40px,8vw,120px)/1 var(--kr);letter-spacing:-.06em;margin:0 0 28px}
 .big span{display:block;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.6)}
 .big span.f{color:var(--ink);-webkit-text-stroke:0}
 .mail{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:12px;align-items:center;margin-top:12px}
@@ -251,7 +251,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </style>
 </head>
 <body>
-<div id="ld" aria-hidden="true"><div class="in"><div class="t"><s>Noise</s> → <b>Signal</b></div><div class="bar"><i></i></div><p>데이터를 정돈하는 중</p></div></div>
+<div id="ld" aria-hidden="true"><div class="in"><div class="t"><s>Noise</s> → <b>Signal</b></div><div class="bar"><i></i></div><p>불러오는 중</p></div></div>
 <div id="prog"></div>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div class="cur-d"></div><div class="cur-r"></div>
@@ -271,7 +271,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <p class="hero-k rv"><b>CX PM</b> · 금융·핀테크 4년차 · 쿠팡 CX 기획 및 운영</p>
     <h1 class="name rv" style="--d:.1s">곽태현</h1>
     <p class="name-en rv" style="--d:.2s">Kwak Taehyun</p>
-    <p class="lede rv" style="--d:.3s">흩어진 <em>VOC 노이즈</em>에서<br><strong>제품을 바꿀 신호</strong>를 찾습니다.</p>
+    <p class="lede rv" style="--d:.3s"><em>상담 기록과 웹로그</em>에서 오류 원인을 찾고<br><strong>배포까지</strong> 챙깁니다.</p>
     <p class="sub rv" style="--d:.4s">SQL 데이터 분석과 LLM 자동화로 CX 시스템과 프로덕트를 개선하는 CX PM입니다.</p>
     <div class="ctas rv" style="--d:.5s">
       <a class="btn pri mag" href="#projects">프로젝트 14건 보기 →</a>
@@ -284,8 +284,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="about" data-m="1" data-x="2.6" data-o=".9">
   <div class="wrap">
     <p class="eyebrow rv">소개</p>
-    <h2 class="sp">데이터로 원인을 찾고, 배포까지 끝냅니다.</h2>
-    <p class="half rv mute" style="font-size:18px">금융·핀테크 업계에서 4년간 은행 실무와 CX 기획·운영을 맡아 왔습니다. Genesys·iSmart와 DB에서 직접 추출한 Raw 데이터로 VOC를 분석해 개선 과제를 도출하고, 고객 웹로그를 SQL로 추출해 오류 원인을 직접 분석합니다. 도출한 과제는 <b style="color:var(--ink)">PRD(Wiki)로 요구사항을 정의하고, 개발·디자인·PO와 우선순위를 조율해 실제 반영까지</b> 진행합니다.</p>
+    <h2 class="sp">카카오뱅크 2년, 쿠팡 2년 2개월. 데이터는 직접 뽑습니다.</h2>
+    <p class="half rv mute" style="font-size:18px">금융·핀테크 업계에서 4년간 은행 실무와 CX 기획·운영을 맡아 왔습니다. Genesys·iSmart와 DB에서 직접 추출한 Raw 데이터로 VOC를 분석해 개선 과제를 도출하고, 고객 웹로그를 SQL로 추출해 오류 원인을 직접 분석합니다. 도출한 과제는 PRD(Wiki)로 요구사항을 정의하고, 개발·디자인·PO와 우선순위를 조율해 실제 반영까지 진행합니다.</p>
     <div class="caps">
       <div class="cap rv"><h3><i></i>CX 프로덕트 · UI/UX 개선</h3><p>VOC로 찾은 과제를 PRD로 정리해 개발·PO와 배포까지. 2026년 개선 과제 16건 관리, 8건 완료·1차 배포.</p></div>
       <div class="cap rv" style="--d:.08s"><h3><i></i>데이터 분석 · 쿼리 튜닝</h3><p>Genesys·iSmart·DB Raw 데이터 추출, 웹로그 SQL 오류 분석. 세션 쿼리 6분할 병렬 처리로 2분 → 1분.</p></div>
@@ -300,8 +300,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="metrics" data-m="2" data-x="-2.6" data-o=".85">
   <div class="wrap">
     <p class="eyebrow rv">숫자로 본 성과</p>
-    <h2 class="sp">숫자가 먼저 말합니다.</h2>
-    <p class="half rv mute">쿠팡페이·와우카드·판매자 대출 CX와 카카오뱅크 압류팀에서 직접 만든 변화입니다. 수치는 프로젝트 기간 중 측정한 값입니다.</p>
+    <h2 class="sp">CR 99.85%, PI Audit 0.00%.</h2>
+    <p class="half rv mute">쿠팡페이·와우카드·판매자 대출 CX와 카카오뱅크 압류팀에서 측정한 값입니다. 측정 기간은 항목마다 다릅니다.</p>
     <div class="kpis" id="kpis"></div>
   </div>
 </section>
@@ -309,7 +309,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="career" data-m="3" data-x="3.2" data-o=".7">
   <div class="wrap">
     <p class="eyebrow rv">경력</p>
-    <h2 class="sp">은행 실무에서 CX PM까지.</h2>
+    <h2 class="sp">카카오뱅크 압류팀에서 쿠팡 CX PM으로.</h2>
     <div class="jobs">
       <article class="job rv">
         <div>
@@ -352,7 +352,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="projects" data-m="4" data-x="0" data-o=".45">
   <div class="wrap">
     <p class="eyebrow rv">프로젝트</p>
-    <h2 class="sp">문제, 한 일, 결과. 14개의 기록.</h2>
+    <h2 class="sp">쿠팡 12건, 카카오뱅크 2건.</h2>
     <p class="half rv mute">카드를 눌러 상황·한 일·결과를 자세히 보세요. 사내 문서인 PRD 원문 대신 문제·요구사항·반영 결과만 적었습니다. 기여도는 프로젝트 전체에서 제가 맡은 몫입니다.</p>
     <div class="filters rv" role="group" aria-label="회사별 보기">
       <button type="button" data-f="all" aria-pressed="true">전체 14</button>
@@ -366,7 +366,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="side" data-m="4" data-x="0" data-o=".55">
   <div class="wrap">
     <p class="eyebrow rv">개인 프로젝트</p>
-    <h2 class="sp">업무 밖에서도 만듭니다.</h2>
+    <h2 class="sp">퇴근 후 Claude Code로 만든 것들.</h2>
     <div class="side">
       <article class="feat rv">
         <span class="badge"><i></i>공개 중</span>
@@ -396,7 +396,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="skills" data-m="5" data-x="0" data-o=".55">
   <div class="wrap">
     <p class="eyebrow rv">역량</p>
-    <h2 class="sp">분석하고, 자동화하고, 정책으로 남깁니다.</h2>
+    <h2 class="sp">SQL과 Python을 주로 씁니다.</h2>
     <div class="skills">
       <div id="sphere" class="rv" aria-label="역량 키워드 구. 드래그해서 돌릴 수 있습니다." role="img"></div>
       <div class="sk">
@@ -412,7 +412,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="certs" data-m="5" data-x="-2.8" data-o=".7">
   <div class="wrap">
     <p class="eyebrow rv">자격증 · 학력</p>
-    <h2 class="sp">기본기를 증명하는 것들.</h2>
+    <h2 class="sp">SQLD, ADsP, AFPK.</h2>
     <div class="certs">
       <ul class="cl rv">
         <li><strong>데이터분석 준전문가 (ADsP)<small>한국데이터산업진흥원</small></strong><span>2024.06</span></li>
@@ -431,8 +431,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 <section id="contact" data-m="5" data-x="0" data-o="1">
   <div class="wrap">
-    <h2 class="big rv"><span>다음 신호를</span><span class="f">함께 찾을까요?</span></h2>
-    <p class="rv mute" style="font-size:18px;max-width:34em;margin:0 auto">CX 프로덕트, 데이터 분석, 운영 자동화에 관한 이야기라면 언제든 연락 주세요.</p>
+    <h2 class="big rv"><span>같이 일할 자리가 있다면</span><span class="f">메일 주세요.</span></h2>
+    <p class="rv mute" style="font-size:18px;max-width:34em;margin:0 auto">채용이나 협업 제안은 아래 주소로 보내 주시면 답장드리겠습니다.</p>
     <div class="mail rv">
       <code id="em">taetae3890@daum.net</code>
       <button class="btn pri mag" type="button" id="copy">이메일 복사</button>
@@ -442,7 +442,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </section>
 </main>
 
-<footer><div class="wrap"><span>© 2026 곽태현 · CX PM</span><span>Three.js로 만든 인터랙티브 포트폴리오</span></div></footer>
+<footer><div class="wrap"><span>© 2026 곽태현 · CX PM</span><span>taetae3890@daum.net</span></div></footer>
 
 <dialog id="dlg" aria-labelledby="dt">
   <div class="dh"><span class="meta" id="dm"></span><button class="ib" type="button" id="pv" aria-label="이전 프로젝트">←</button><button class="ib" type="button" id="nx" aria-label="다음 프로젝트">→</button><button class="ib" type="button" id="cx" aria-label="닫기">✕</button></div>
