@@ -1187,7 +1187,7 @@ function renderDress() {
     bt.classList.toggle('on', i === dressFam);
     (bt.firstElementChild as HTMLImageElement).src = pics[i];
   });
-  ($('dressPrev') as HTMLImageElement).src = portrait(dressFam, look(dressFam));
+  $('dressPrev').innerHTML = `<img src="${portrait(dressFam, look(dressFam))}" alt="${FAMS[dressFam].name} 요정 미리보기">`;
   $('dressName').textContent = `${FAMS[dressFam].name} 요정`;
   const items = Meta.COSMETICS.filter((c) => c.kind === dressTab && (c.kind !== 'skin' || c.fam === dressFam));
   const equipped = dressTab === 'hat' ? save.hat[dressFam] : dressTab === 'skin' ? save.skin[dressFam] : save.fx;

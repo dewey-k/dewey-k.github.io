@@ -400,7 +400,8 @@ td i { display: inline-block; width: 3.6cqw; height: 3.6cqw; border-radius: 50%;
   position: relative; display: grid; grid-template-columns: 30cqw 1fr; grid-template-rows: auto auto; column-gap: 3cqw; row-gap: 2cqw; align-content: center;
   padding: 1.4cqw 3cqw; border-radius: 6cqw; background: radial-gradient(circle at 25% 55%, #fff 0 22%, #ffe3ec 60%, #ffd2df); border: 0.6cqw solid var(--ink);
 }
-.dress-stage > img { grid-row: span 2; width: 30cqw; height: 30cqw; filter: drop-shadow(0 2cqw 1.2cqw rgba(120, 30, 70, 0.25)); animation: hop 1.8s ease-in-out infinite; }
+.dress-prev { grid-row: span 2; width: 30cqw; height: 30cqw; }
+.dress-prev img { display: block; width: 30cqw; height: 30cqw; filter: drop-shadow(0 2cqw 1.2cqw rgba(120, 30, 70, 0.25)); animation: hop 1.8s ease-in-out infinite; }
 .dress-stage b { font-size: 6.4cqw; font-weight: 400; color: #fff; paint-order: stroke fill; -webkit-text-stroke: 1cqw var(--ink); align-self: end; }
 .dress-fams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6cqw; align-self: start; }
 .dress-fams button {
