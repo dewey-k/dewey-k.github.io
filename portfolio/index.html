@@ -198,8 +198,21 @@ dialog[open]{animation:pop .45s cubic-bezier(.2,.9,.2,1)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips span{font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:#cfd5e0}
 .stack2{display:grid;gap:18px}
-.side-b{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-top:18px}
-@media(max-width:900px){.side-b{grid-template-columns:minmax(0,1fr)}}
+.side-b{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}
+.side-b h4{margin:6px 0 10px;font-size:15px;color:#e8ecf3}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px;margin-bottom:16px}
+.li{margin:0;padding-left:18px;color:var(--mute);font-size:14.5px;line-height:1.65}.li li{margin-bottom:4px}
+.tbl{overflow-x:auto;margin-bottom:16px}
+.rubric{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+.rubric th,.rubric td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;color:var(--mute)}
+.rubric thead th{border-top:0;font-size:12.5px;font-weight:500}
+.rubric tbody th{color:#e8ecf3;white-space:nowrap;width:130px}.rubric tbody th small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.rubric .sc{white-space:nowrap;color:#5cf2b0;font-variant-numeric:tabular-nums}
+.gshots{display:grid;gap:10px;margin-top:14px}.gshots.phone{grid-template-columns:repeat(3,1fr)}.gshots.wide2{grid-template-columns:1fr 1fr}
+.gshots figure{margin:0;min-width:0}.gshots img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.gshots figcaption{margin-top:6px;font-size:12px;color:var(--mute);text-align:center}
+@media(max-width:900px){.cols2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.rubric{min-width:0}.rubric thead{display:none}.rubric tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);padding:8px 0}.rubric th,.rubric td{border:0;padding:2px 0}.rubric tbody th{width:auto}.rubric td:not(.sc){grid-column:1/-1;grid-row:2}.rubric .sc{grid-column:2;grid-row:1;text-align:right}}
 .spc{padding:28px;border-radius:24px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .spc p{margin:0 0 14px;color:var(--mute);font-size:15px}
 .sched{display:grid;gap:0;font-size:14px}
@@ -410,8 +423,34 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       </div>
     </div>
     <div class="side-b">
-      <article class="spc rv" style="--d:.05s"><h3>하네스 엔지니어링</h3><p>Claude와 함께 하는 모든 작업에 적용하려고 만든 개인 프로젝트. 세션마다 같은 품질로 일하도록 지시문, 도구, 스킬, 가드레일, 평가, 피드백 6개 영역을 점검하는 스킬(/harness-audit)과 기준표를 만들었습니다. 첫 적용으로 심심월드 개발 환경에 CLAUDE.md, 차단 규칙 9개와 자동 검사 훅, 테스트 생성 스킬, 체크리스트를 적용해 점수를 9점에서 19점(30점 만점)으로 올렸고, 역할별 AI 에이전트 5종을 설계했습니다.</p><div class="chips"><span>Claude Code</span><span>Skills</span><span>Hooks</span><span>Subagents</span></div></article>
-      <article class="spc rv" style="--d:.08s"><h3>게임 프로토타입 2종</h3><p><b>말랑 디저트 수비대</b>는 모바일 앱 출시를 목표로 개발 중인 머지 디펜스 게임. "속도는 팔고 상한은 팔지 않는다"는 원칙으로 과금 구조를 짜고, 랭킹 보상은 돈으로 살 수 없게 설계했습니다. 2D 프로토타입 후 3D 룩 테스트 단계입니다.</p><p><b>기울기판(FULCRUM)</b>은 그전에 Steam 출시를 목표로 만든 액션 로그라이트. 기울어지는 판 위에서 적을 밀어 떨어뜨리며 10분을 버티는 구조이고, 봇 시뮬레이션으로 밸런스를 검증했습니다.</p><div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Claude Code</span><span>개발 중</span></div></article>
+      <article class="spc rv" style="--d:.05s"><h3>하네스 엔지니어링 · AI 작업 환경 점검</h3><p>Claude와 함께 하는 모든 작업에 적용하려고 만든 개인 프로젝트. 작업 환경을 읽어 점수로 진단하는 스킬(/harness-audit)과 기준표를 만들었습니다.</p>
+        <div class="cols2"><div><h4>분석 방식</h4><ul class="li">
+          <li>수집 스크립트(Python)가 프로젝트와 사용자 설정을 읽기 전용으로 훑어 JSON으로 정리. 비밀값은 이름만 출력</li>
+          <li>CLAUDE.md 줄 수·마지막 수정 후 경과일·실행 명령과 금지 규칙 포함 여부</li>
+          <li>설정 파일의 허용·차단 규칙 수, 훅 이벤트, .gitignore의 .env 포함 여부</li>
+          <li>스킬·에이전트 이름과 설명을 모아 역할이 겹치는 쌍과 인증이 끊긴 MCP 표시</li>
+          <li>테스트·빌드 스크립트, 체크리스트, CI, 변경 이력, 피드백에 이유가 적혔는지</li></ul></div>
+        <div><h4>채점 규칙</h4><ul class="li">
+          <li>6개 영역 0~5점, 30점 만점. 단계마다 필요한 증거를 정해 두고 증거가 없으면 점수를 주지 않음. 애매하면 낮은 쪽</li>
+          <li>등급 S 26+ · A 20~25 · B 13~19 · C 7~12 · D 6 이하</li>
+          <li>리포트: 영역별 점수, 근거(파일 경로), 다음 1점 올리는 방법, 효과 큰 순 개선 제안 최대 5개</li>
+          <li>첫 적용: 심심월드 개발 환경 9점(C) → 19점(B). 역할별 에이전트 5종도 설계</li></ul></div></div>
+        <div class="tbl"><table class="rubric"><thead><tr><th>영역</th><th>점수가 오르는 단계 (2점 → 5점)</th><th>심심월드</th></tr></thead><tbody><tr><th>지시문<small>CLAUDE.md·메모리</small></th><td>명령·폴더 구조 → 금지 규칙과 이유 → 200줄 이하, 30일 내 갱신, 메모리와 중복 없음</td><td class="sc">1 → 4</td></tr><tr><th>도구<small>MCP·커넥터·플러그인</small></th><td>핵심 도구 동작 → 중복 연결 없음 → 미사용 비활성화 → 용도 문서화</td><td class="sc">2 → 2</td></tr><tr><th>절차<small>스킬·커맨드</small></th><td>겹치는 스킬 쌍 수 → 프로젝트 전용 스킬 → 사용 시점 명시 → 반복 작업 상위 3개 스킬화</td><td class="sc">1 → 1</td></tr><tr><th>가드레일<small>권한·훅</small></th><td>차단 규칙(.env, rm -rf, 강제 push) → 자동 검사 훅 → 설치 전 보안 점검 → 비밀값 노출 없음</td><td class="sc">1 → 5</td></tr><tr><th>평가<small>테스트·체크리스트</small></th><td>빌드·테스트 명령 → 작업별 체크리스트 → 훅이 체크리스트 자동 실행 → 변경 전후 비교 기록</td><td class="sc">2 → 4</td></tr><tr><th>피드백<small>메모리·변경 이력</small></th><td>이유·적용법 기록 → 변경 이력 → 반복 지시를 규칙·훅으로 승격 → 주 1회 회고</td><td class="sc">2 → 3</td></tr></tbody></table></div>
+        <div class="chips"><span>Claude Code</span><span>Python</span><span>Skills</span><span>Hooks</span><span>Subagents</span></div></article>
+      <article class="spc rv" style="--d:.08s"><h3>게임 프로토타입 2종</h3><p>게임 기획과 밸런스 검증을 직접 해 보려고 시작. 규칙·과금 구조를 먼저 문서로 정하고, 전투를 시드 기반 시뮬레이션으로 분리해 봇으로 수치를 조정했습니다.</p>
+        <div class="cols2"><div><h4>말랑 디저트 수비대 · 모바일 앱 출시 목표</h4><ul class="li">
+          <li>디저트 요정(딸기·레몬·민트·초코)을 소환·합성해 막는 머지 디펜스</li>
+          <li>과금 원칙 "속도는 팔고 상한은 팔지 않는다". 순위 보상은 구매 불가, 확률 공시</li>
+          <li>소프트런칭 목표: D1/D7/D30 40/12/4%, 결제 전환율 3~5%</li>
+          <li>2D 프로토타입 후 3D 룩 테스트(Three.js) 진행 중</li></ul>
+          <div class="gshots phone"><figure><img src="img/games/dessert-2d.jpg" alt="2D 프로토타입" loading="lazy"><figcaption>2D 프로토타입</figcaption></figure><figure><img src="img/games/dessert-3d-title.jpg" alt="3D 타이틀" loading="lazy"><figcaption>3D 타이틀</figcaption></figure><figure><img src="img/games/dessert-3d-battle.jpg" alt="3D 전투" loading="lazy"><figcaption>3D 전투</figcaption></figure></div></div>
+        <div><h4>기울기판(FULCRUM) · Steam 출시 목표</h4><ul class="li">
+          <li>기울어지는 판 위에서 적을 밀어 떨어뜨리며 10분을 버티는 액션 로그라이트</li>
+          <li>레벨업 카드 4종류(무기·장비·판 규칙·저주)로 판의 무게·마찰·기울기를 바꿈</li>
+          <li>시드 × 이동 패턴별 봇 실험으로 생존 시간·떨어뜨린 수·사망 원인 집계</li>
+          <li>통과 기준: 테스터 8명 중 6명 이상이 3번째 판을 스스로 시작, 세션 중앙값 25분 이상</li></ul>
+          <div class="gshots wide2"><figure><img src="img/games/fulcrum-title.jpg" alt="타이틀" loading="lazy"><figcaption>타이틀</figcaption></figure><figure><img src="img/games/fulcrum-card.jpg" alt="레벨업 카드 선택" loading="lazy"><figcaption>레벨업 카드 선택</figcaption></figure><figure><img src="img/games/fulcrum-play.jpg" alt="기울기 45% 전투" loading="lazy"><figcaption>기울기 45% 전투</figcaption></figure><figure><img src="img/games/fulcrum-report.jpg" alt="판 종료 리포트" loading="lazy"><figcaption>판 종료 리포트</figcaption></figure></div></div></div>
+        <div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Claude Code</span><span>개발 중</span></div></article>
     </div>
   </div>
 </section>
