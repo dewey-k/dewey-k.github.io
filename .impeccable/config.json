@@ -29,6 +29,42 @@
         ],
         "createdAt": "2026-12-17T16:27:16.559Z",
         "reason": "Intentional: mirrors the reference site's gradient hero headline per user request"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "kuji/index.html"
+        ],
+        "createdAt": "2026-12-17T16:37:58.750Z",
+        "reason": "Intentional: mirrors 전설의쿠지(legendkuji) brand glow per user request to match the reference site"
+      },
+      {
+        "rule": "hero-eyebrow-chip",
+        "value": "*",
+        "files": [
+          "kuji/index.html"
+        ],
+        "createdAt": "2026-12-17T16:37:58.757Z",
+        "reason": "Intentional: reference site uses the same pill-chip hero kicker"
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "kuji/index.html"
+        ],
+        "createdAt": "2026-12-17T16:37:58.765Z",
+        "reason": "Intentional: navy + indigo/violet gradient matches legendkuji's actual palette (user asked for a near-identical look)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "kuji/app.css"
+        ],
+        "createdAt": "2026-12-17T16:37:58.771Z",
+        "reason": "Recommended-row left accent marks the single recommended purchase quantity in a data table; full border/tint would compete with the row-selected state"
       }
     ]
   }
