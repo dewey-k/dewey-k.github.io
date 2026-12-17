@@ -215,7 +215,7 @@
 
   async function loadSample() {
     if (S.sample) return S.sample;
-    const r = await fetch('data/sample.json', { cache: 'force-cache' });
+    const r = await fetch('data/sample.json?v=2', { cache: 'no-cache' });
     S.sample = sanitize(await r.json());
     return S.sample;
   }
