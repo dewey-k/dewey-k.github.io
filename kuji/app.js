@@ -223,7 +223,8 @@
     let m;
     if (/^\/online-kuji\/sets$/.test(path)) return clone(s.list);
     if ((m = path.match(/^\/online-kuji\/sets\/([A-Za-z0-9_-]+)/))) {
-      const d = s.details[m[1]] || (s.detail.id === m[1] ? s.detail : null);
+      // 기본 세트는 등급(soldRanks)까지 담긴 상세를 우선 사용
+      const d = (s.detail && s.detail.id === m[1]) ? s.detail : s.details[m[1]];
       if (!d) throw new Error('데모 데이터에 없는 세트예요');
       return clone(d);
     }
@@ -830,13 +831,16 @@
     const board = $('#board');
     const total = m.totalCount;
     if (!hasInfo || !total) { board.innerHTML = '<div class="empty">이 데이터에는 판매된 번호 목록이 없어요.</div>'; return; }
-    const big = total <= 400;
-    board.className = `board${big ? ' big' : ''}`;
+    const ranks = (m.set.soldRanks && typeof m.set.soldRanks === 'object') ? m.set.soldRanks : {};
+    const size = total <= 400 ? 'big' : total <= 1500 ? 'mid' : 'sm';
+    board.className = `board ${size}`;
     const pick = new Set(S.picks);
     let html = '';
     for (let n = 1; n <= total; n++) {
       const c = pick.has(n) ? 'p' : soldTop.has(n) ? 't' : sold.has(n) ? 's' : '';
-      html += `<i class="${c}" title="${n}번${c === 's' ? ' · 판매됨' : c === 't' ? ' · 판매된 상위상' : c === 'p' ? ' · 추천' : ''}">${big ? n : ''}</i>`;
+      const rk = ranks[n];
+      const tip = `${n}번${c === 'p' ? ' · 추천(미오픈)' : c === 't' ? ` · 오픈 · ${esc(rk || '상위상')}` : c === 's' ? ` · 오픈${rk ? ' · ' + esc(rk) : ''}` : ' · 미오픈'}`;
+      html += `<i class="${c}" title="${tip}">${n}</i>`;
     }
     board.innerHTML = html;
   }
