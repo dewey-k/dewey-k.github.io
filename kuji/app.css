@@ -565,3 +565,18 @@ textarea.input, .code-box textarea { font-family: ui-monospace, SFMono-Regular, 
 .mk-act { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .mk-act .btn { flex: 1 1 auto; }
 .mk-note { font-size: 12px; margin: 10px 0 0; }
+
+/* ───────── 관리자 전용 공개 API 패널 ───────── */
+.admin-api { border: 1px solid var(--line); background: #faf9ff; }
+.admin-api-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.admin-api-head h3 { margin: 0; font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; }
+.admin-api-rows { display: grid; gap: 8px; }
+.api-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.api-row .api-label { font-size: 12.5px; font-weight: 700; color: var(--slate-600); }
+.api-row .api-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; overflow-x: auto; white-space: nowrap; color: var(--slate-800); }
+.admin-api .small { margin: 12px 0 0; }
+.admin-gate { border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .api-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .api-row .api-label { grid-column: 1 / -1; margin-bottom: -2px; }
+}

@@ -75,6 +75,72 @@
   const savePrefs = () => store.set(LS.prefs, prefs);
   const savePrices = () => store.set(LS.prices, priceBook);
 
+  // ───────────────────────── 관리자 모드
+  // 정적 사이트라 서버가 없어 '진짜' 접근 제어는 불가능. 이 게이트는 공개 API 주소를
+  // 일반 화면에서 숨겨두는 UX 장치이며, 비밀번호는 평문이 아니라 해시만 이 기기에 저장한다.
+  const ADMIN = { hash: 'kr.admin.hash.v1', on: 'kr.admin.on.v1' };
+  let isAdmin = store.get(ADMIN.on, false) === true;
+  async function sha256(s) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  function adminApiList(id) {
+    const e = encodeURIComponent(id || '');
+    return [
+      ['세트 상세', `${SITE}/online-kuji/sets/${e}`],
+      ['당첨 피드', `${SITE}/online-kuji/live-wins?setId=${e}&limit=50`],
+      ['전체 통계', `${SITE}/online-kuji/stats`],
+    ];
+  }
+  function renderAdminApi() {
+    const box = $('#adminApi');
+    if (!box) return;
+    if (!isAdmin || !S.setId) { box.hidden = true; return; }
+    box.hidden = false;
+    const rows = adminApiList(S.setId).map(([label, url]) =>
+      `<div class="api-row"><span class="api-label">${esc(label)}</span>`
+      + `<code class="api-url">${esc(url)}</code>`
+      + `<button class="btn btn-ghost btn-sm" type="button" data-copy="${esc(url)}">복사</button>`
+      + `<a class="btn btn-ghost btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">열기 ↗</a></div>`
+    ).join('');
+    $('#adminApiRows').innerHTML = rows
+      + `<div class="api-row"><span class="api-label">세트 ID</span><code class="api-url">${esc(S.setId)}</code>`
+      + `<button class="btn btn-ghost btn-sm" type="button" data-copy="${esc(S.setId)}">복사</button><span></span></div>`;
+  }
+  function syncAdminUI() {
+    const hint = $('#adminHint'); if (!hint) return;
+    const pass = $('#adminPass'), btn = $('#btnAdminUnlock');
+    const hasPass = !!store.get(ADMIN.hash, null);
+    if (isAdmin) {
+      pass.style.display = 'none';
+      btn.textContent = '관리자 끄기'; btn.dataset.act = 'off';
+      hint.textContent = '관리자 모드가 켜져 있어요. 쿠지를 열면 결과 화면 위쪽에 공개 API 주소가 보여요.';
+    } else {
+      pass.style.display = ''; pass.type = 'password';
+      pass.placeholder = hasPass ? '관리자 비밀번호' : '새 관리자 비밀번호 (4자 이상)';
+      btn.textContent = hasPass ? '확인' : '설정'; btn.dataset.act = hasPass ? 'unlock' : 'set';
+      hint.textContent = hasPass
+        ? '관리자 비밀번호를 입력하면 각 쿠지의 공개 API 주소를 볼 수 있어요.'
+        : '관리자 비밀번호를 설정하면 각 쿠지의 공개 API 주소를 볼 수 있어요. (이 기기에만 저장되는 UX 장치이며, 정적 사이트라 실제 접근 제어는 아니에요.)';
+    }
+  }
+  function setAdmin(on) { isAdmin = on; store.set(ADMIN.on, on); renderAdminApi(); syncAdminUI(); }
+  async function onAdminBtn() {
+    const btn = $('#btnAdminUnlock'), pass = $('#adminPass'), msg = $('#adminMsg');
+    const act = btn.dataset.act;
+    if (act === 'off') { setAdmin(false); msg.className = 'field-msg'; msg.textContent = '관리자 모드를 껐어요.'; return; }
+    const v = (pass.value || '').trim();
+    if (act === 'set') {
+      if (v.length < 4) { msg.className = 'field-msg err'; msg.textContent = '4자 이상으로 정해 주세요.'; return; }
+      store.set(ADMIN.hash, await sha256(v)); pass.value = '';
+      setAdmin(true); msg.className = 'field-msg ok'; msg.textContent = '관리자 비밀번호를 설정하고 켰어요.'; return;
+    }
+    const ok = v && (await sha256(v)) === store.get(ADMIN.hash, null);
+    pass.value = '';
+    if (ok) { setAdmin(true); msg.className = 'field-msg ok'; msg.textContent = '관리자 모드를 켰어요.'; }
+    else { msg.className = 'field-msg err'; msg.textContent = '비밀번호가 맞지 않아요.'; }
+  }
+
   // ───────────────────────── sanitize: 비공개 필드는 즉시 폐기
   function sanitize(d) {
     const one = (s) => {
@@ -540,6 +606,7 @@
     renderNumbers();
     renderTrend();
     renderFeed();
+    renderAdminApi();
   }
 
   function renderPlan() {
@@ -1089,6 +1156,18 @@
       const tabs = $$('.sheet-tabs [role="tab"]'); const i = tabs.indexOf(document.activeElement);
       const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); selectTab(n.dataset.tab);
     });
+
+    // 관리자 모드
+    syncAdminUI();
+    $('#btnAdminUnlock').addEventListener('click', onAdminBtn);
+    $('#adminPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onAdminBtn(); } });
+    $('#adminApi').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-copy]'); if (!b) return;
+      const t = b.getAttribute('data-copy');
+      try { await navigator.clipboard.writeText(t); toast('주소를 복사했어요'); }
+      catch { toast('복사하지 못했어요'); }
+    });
+    $('#btnAdminLock').addEventListener('click', () => { setAdmin(false); toast('관리자 모드를 껐어요'); });
 
     // bookmarklet
     const bm = bookmarkletSource();
