@@ -9,7 +9,7 @@
   const SITE = 'https://legendkuji.com';
   const SITE_ORIGIN_RE = /^https:\/\/(www\.)?legendkuji\.com$/;
   const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
-  const PATH_RE = /^\/online-kuji\/(sets(\/[A-Za-z0-9_-]+)?|stats|live-wins)(\?[A-Za-z0-9=&_%.-]*)?$/;
+  const PATH_RE = /^\/(online-kuji\/(sets(\/[A-Za-z0-9_-]+)?|stats|live-wins)|market\/products)(\?[A-Za-z0-9=&_%.-]*)?$/;
   const LS = {
     prices: 'kr.prices.v1',
     prefs: 'kr.prefs.v1',
@@ -165,6 +165,7 @@
       const id = (path.match(/setId=([^&]+)/) || [])[1];
       return clone(s.wins.filter((w) => !id || w.set_id === decodeURIComponent(id)));
     }
+    if (/^\/market\/products/.test(path)) return clone(s.market || []);
     return {};
   }
 
@@ -222,9 +223,79 @@
     if (has('피규어')) return 60000;
     return isTop ? 45000 : 7000;
   }
-  function priceOf(key, est) {
-    const v = priceBook[key];
-    return Number.isFinite(v) && v >= 0 ? { v, est: false } : { v: est, est: true };
+  // 가격 우선순위: 사용자 입력 > 확신 장터 시세 > 추정값
+  function resolvePrice(key, est, market, isRandom) {
+    if (isRandom) return { v: num(prefs.randomValue), source: 'user' };
+    const o = priceBook[key];
+    if (Number.isFinite(o) && o >= 0) return { v: o, source: 'user' };
+    if (market && market.confident) return { v: market.med, source: 'market' };
+    return { v: est, source: 'est' };
+  }
+
+  // ───────────────────────── 전설의장터 실거래 시세 매칭 (공개 매물 목록)
+  const MK_STOP = new Set('스케일 피규어 피겨 라스트원 한정 특전 미개봉 팝니다 제일복권 이치방쿠지 쿠지 신상 자체 세트 묶음 일괄 버전 스탠드 아크릴 보드 주인공 콜렉션 컬렉션 피규 재판 구버전 신버전'.split(' '));
+  const MK_BRAND = new Set('애니플렉스 ANIPLEX 굿스마일 GOODSMILE GSC 벨파인 BELLFINE FNEX 페넥스 이스트림 ESTREAM 스피리테일 SPIRITALE 코토부키야 KOTOBUKIYA 반프레스토 반다이 세가 메가하우스 타카라토미 GEM DX VER MASTERLISE 마스터라이즈'.split(' ').map((s) => s.toUpperCase()));
+  const MK_ALIAS = { 나히아: '나의히어로아카데미아', 헌헌: '헌터' };
+  const MK_BUNDLE = ['묶음', '일괄', '2명', '3명', '전킬', '뽁당', '명분', '세트로'];
+  const mkNorm = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
+  const MK_GRADE = /^[A-Z]{1,2}상$|^[A-Z]$|^\d+$/;
+  function mkToks(s) {
+    s = String(s || '').replace(/\([^)]*\)/g, ' ').replace(/1\/\d+/g, ' ').replace(/[^0-9A-Za-z가-힣& ]/g, ' ');
+    const out = [];
+    for (const w of s.split(/\s+/)) { if (!w) continue; if (MK_GRADE.test(w) || MK_STOP.has(w) || w.length < 2 || MK_BRAND.has(w.toUpperCase())) continue; out.push(w); }
+    return out;
+  }
+  function buildMarketIndex(raw) {
+    const items = [];
+    for (const x of (Array.isArray(raw) ? raw : [])) {
+      const price = +x.price;
+      if (!(price > 0)) continue;
+      items.push({ name: x.name || '', anime: mkNorm(x.anime), price, status: x.saleStatus || '', condition: x.condition || '', toks: new Set(mkToks(x.name)) });
+    }
+    const animes = [...new Set(items.map((i) => i.anime).filter((a) => a && a.length >= 2))].sort((a, b) => b.length - a.length);
+    S.market = { items, animes }; S.mkCache = new Map();
+  }
+  function mkAnimeOf(name) {
+    let pn = mkNorm(name);
+    for (const [a, full] of Object.entries(MK_ALIAS)) if (name.includes(a)) pn = mkNorm(full) + pn;
+    for (const a of S.market.animes) if (pn.includes(a)) return a;
+    return null;
+  }
+  function marketMatch(name) {
+    if (!S.market || !name) return null;
+    if (S.mkCache.has(name)) return S.mkCache.get(name);
+    const a = mkAnimeOf(name);
+    const ctoks = mkToks(name).filter((t) => { const n = mkNorm(t); return n !== a && (!a || !a.includes(n)); });
+    const pool = a ? S.market.items.filter((x) => x.anime === a) : S.market.items;
+    const hits = [];
+    for (const x of pool) {
+      if (MK_BUNDLE.some((k) => x.name.includes(k))) continue;
+      if (!(x.price > 3000 && x.price < 2000000)) continue;
+      let cm = 0; for (const t of ctoks) if (x.toks.has(t)) cm++;
+      if (cm === 0) continue;
+      hits.push({ cm, price: x.price, status: x.status, name: x.name, condition: x.condition });
+    }
+    let res = null;
+    if (hits.length) {
+      const mx = Math.max(...hits.map((h) => h.cm));
+      const sel = hits.filter((h) => h.cm === mx).sort((p, q) => ((/완료/.test(q.status) ? 1 : 0) - (/완료/.test(p.status) ? 1 : 0)) || p.price - q.price);
+      const sold = sel.filter((h) => /완료/.test(h.status)).map((h) => h.price).sort((x, y) => x - y);
+      const base = (sold.length ? sold : sel.map((h) => h.price).sort((x, y) => x - y));
+      const med = base[Math.floor((base.length - 1) / 2)];
+      res = { med: Math.round(med), n: sel.length, nSold: sold.length, confident: sold.length >= 3, anime: a, listings: sel.slice(0, 16) };
+    }
+    S.mkCache.set(name, res);
+    return res;
+  }
+  async function loadMarket() {
+    if (S.market || S.marketLoading || !(isLive() || S.mode === 'demo')) return;
+    S.marketLoading = true;
+    try {
+      const raw = await api('/market/products?q=');
+      buildMarketIndex(raw);
+      S.marketLoading = false;
+      if (S.set) recompute();
+    } catch { S.marketLoading = false; /* 장터를 못 받으면 추정값으로 동작 */ }
   }
 
   // ───────────────────────── analysis engine
@@ -243,10 +314,12 @@
       const remain = Number.isFinite(+st.remain) ? +st.remain : Math.max(0, total - (+st.sold || 0));
       const key = isRandom ? '__random__' : priceKey(p.name);
       const est = isRandom ? prefs.randomValue : estimatePrice(p.name, p.rank, isTop, season);
-      const pr = isRandom ? { v: num(prefs.randomValue), est: false } : priceOf(key, est);
+      const market = isRandom ? null : marketMatch(p.name);
+      const pr = resolvePrice(key, est, market, isRandom);
       return {
         rank: p.rank || '', name: p.name || '', image: p.image || '', isTop, isRandom,
-        total, remain, sold: Math.max(0, total - remain), key, value: pr.v, isEst: pr.est, net: pr.v * (1 - fee),
+        total, remain, sold: Math.max(0, total - remain), key, value: pr.v, source: pr.source, isEst: pr.source === 'est', market,
+        net: pr.v * (1 - fee),
       };
     });
 
@@ -261,8 +334,9 @@
     let lastOne = null;
     if (set.lastOneEnabled && set.lastOneProduct) {
       const key = priceKey(set.lastOneProduct);
-      const pr = priceOf(key, estimatePrice(set.lastOneProduct, '', true, season));
-      lastOne = { name: set.lastOneProduct, image: set.lastOneImage || '', key, value: pr.v, isEst: pr.est, net: pr.v * (1 - fee) };
+      const market = marketMatch(set.lastOneProduct);
+      const pr = resolvePrice(key, estimatePrice(set.lastOneProduct, '', true, season), market, false);
+      lastOne = { name: set.lastOneProduct, image: set.lastOneImage || '', key, value: pr.v, source: pr.source, isEst: pr.source === 'est', market, net: pr.v * (1 - fee) };
     }
 
     const ev = pool ? poolValue / pool : 0;
@@ -588,6 +662,16 @@
     list.sort((a, b) => (b.isTop - a.isTop) || (a.isRandom - b.isRandom) || (b.value - a.value));
     const hidden = list.filter((g) => !g.remain).length;
     if (!showSold) list = list.filter((g) => g.remain > 0);
+    S.mkByKey = {};
+    const priceCell = (g) => {
+      S.mkByKey[g.key] = { name: g.name, market: g.market };
+      const mk = g.market;
+      const badge = g.source === 'market'
+        ? `<span class="mk-badge" title="전설의장터 판매완료 ${mk.nSold}건 중앙값">장터 ${mk.nSold}건</span>`
+        : g.isEst ? '<span class="est-badge">추정</span>' : '';
+      const btn = mk ? `<button class="mk-btn" type="button" data-mk="${esc(g.key)}" title="장터 매물 ${mk.n}건 보기">장터 ${mk.n}▾</button>` : '';
+      return `<input class="price-in ${g.source === 'market' ? 'mk' : ''} ${g.isEst ? 'est' : ''}" type="text" inputmode="numeric" value="${fmt(g.value)}" data-key="${esc(g.key)}" aria-label="${esc(g.name)} 시세" />${badge}${btn}`;
+    };
     const rows = list.map((g) => {
       const prob = m.pool ? g.remain / m.pool : 0;
       const contrib = m.pool ? (g.remain * g.net) / m.pool : 0;
@@ -599,7 +683,7 @@
         <td>${prob ? pct(prob, prob < 0.01 ? 2 : 1) : '–'}</td>
         <td>${g.isRandom
           ? `<button class="link-btn" type="button" data-open-settings="prefs">${won(g.value)} · 설정</button>`
-          : `<input class="price-in ${g.isEst ? 'est' : ''}" type="text" inputmode="numeric" value="${fmt(g.value)}" data-key="${esc(g.key)}" aria-label="${esc(g.name)} 시세" />${g.isEst ? '<span class="est-badge">추정</span>' : ''}`}</td>
+          : priceCell(g)}</td>
         <td class="r">${contrib ? won(contrib) : '–'}</td>
       </tr>`;
     });
@@ -609,7 +693,7 @@
         <td><span class="rank last">LAST</span></td>
         <td><div class="p-cell"><span class="p-img ph last" aria-hidden="true">👑</span><div><div class="p-name">${esc(lo.name)}</div><div class="p-dup">마지막 1장 구매자에게 추가 지급</div></div></div></td>
         <td>${m.remainTickets ? '1' : '0'} / 1</td><td>마지막 장</td>
-        <td><input class="price-in ${lo.isEst ? 'est' : ''}" type="text" inputmode="numeric" value="${fmt(lo.value)}" data-key="${esc(lo.key)}" aria-label="라스트원 시세" />${lo.isEst ? '<span class="est-badge">추정</span>' : ''}</td>
+        <td>${priceCell(lo)}</td>
         <td class="r muted">싹쓸이 시 반영</td>
       </tr>`);
     }
@@ -619,7 +703,29 @@
     $('#prizeTable tbody').innerHTML = (shown.join('') || '<tr><td colspan="6"><div class="empty">표시할 상품이 없어요.</div></td></tr>')
       + (extra > 2 ? `<tr class="more-row"><td colspan="6"><button class="btn btn-ghost btn-sm" type="button" id="btnPrizeMore" aria-expanded="${!!S.prizeAll}">${S.prizeAll ? '접기' : `나머지 ${extra}종 모두 보기`}</button></td></tr>` : '');
     const estCnt = list.filter((g) => g.isEst && !g.isRandom && g.remain).length;
-    $('#prizeFoot').textContent = `${!showSold && hidden ? `소진된 상품 ${hidden}종은 숨겼어요. ` : ''}${estCnt ? `노란 칸 ${estCnt}개는 상품명으로 추정한 시세예요. ` : ''}재판매 손실률 ${prefs.feeRate}% 반영.`;
+    const mkCnt = list.filter((g) => g.source === 'market' && g.remain).length;
+    const mkState = S.marketLoading ? '전설의장터 시세 불러오는 중… ' : (S.market && mkCnt ? `초록 '장터' 칸 ${mkCnt}개는 장터 실거래가(판매완료 중앙값)예요. ` : '');
+    $('#prizeFoot').textContent = `${!showSold && hidden ? `소진된 상품 ${hidden}종은 숨겼어요. ` : ''}${mkState}${estCnt ? `노란 칸 ${estCnt}개는 상품명 기반 추정값이에요(‘장터’ 버튼으로 실제 매물 확인 가능). ` : ''}재판매 손실률 ${prefs.feeRate}% 반영.`;
+  }
+
+  function openMarketModal(key) {
+    const info = (S.mkByKey || {})[key]; if (!info || !info.market) return;
+    const { name, market } = info;
+    const rows = market.listings.map((l) => `<tr><td class="mk-nm">${esc(l.name)}</td><td>${/완료/.test(l.status) ? '<span class="ms-sold">판매완료</span>' : /예약/.test(l.status) ? '<span class="ms-wait">예약중</span>' : '<span class="ms-ing">판매중</span>'}</td><td class="muted">${esc(l.condition || '')}</td><td class="r"><b>${won(l.price)}</b></td></tr>`).join('');
+    let el = $('#mkModal');
+    if (!el) { el = document.createElement('div'); el.id = 'mkModal'; document.body.appendChild(el); }
+    el.className = 'mk-modal';
+    el.innerHTML = `<div class="mk-dim" data-close></div><div class="mk-card" role="dialog" aria-modal="true" aria-label="전설의장터 실거래 시세">
+      <div class="mk-head"><div><h3>전설의장터 실거래</h3><p class="muted">${esc(name)}</p></div><button class="icon-btn dark" data-close type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="mk-sum">판매완료 <b>${market.nSold}</b>건 · 매칭 <b>${market.n}</b>건 · 중앙값 <b>${won(market.med)}</b></div>
+      <div class="table-scroll"><table class="tbl mk-tbl"><thead><tr><th>매물</th><th>상태</th><th>상품상태</th><th class="r">가격</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="mk-act"><button class="btn btn-primary" data-apply type="button">이 중앙값 ${won(market.med)} 적용</button><a class="btn btn-ghost" href="${SITE}/market.html" target="_blank" rel="noopener noreferrer">장터 직접 열기 ↗</a></div>
+      <p class="mk-note muted">키워드 매칭이라 다른 상품이 섞일 수 있어요. 값을 직접 보고 입력하는 게 가장 정확합니다.</p></div>`;
+    el.hidden = false; document.body.style.overflow = 'hidden';
+    const close = () => { el.hidden = true; document.body.style.overflow = ''; };
+    el.querySelectorAll('[data-close]').forEach((b) => { b.onclick = close; });
+    el.querySelector('[data-apply]').onclick = () => { priceBook[key] = market.med; savePrices(); close(); recompute(); toast(`장터 중앙값 ${won(market.med)}을 적용했어요`); };
+    el.onkeydown = (e) => { if (e.key === 'Escape') close(); };
   }
 
   function soldSets() {
@@ -749,6 +855,7 @@
       if (!set || !Array.isArray(set.prizes)) throw new Error('세트 데이터를 해석하지 못했어요');
       applySet(set);
       api(`/online-kuji/live-wins?setId=${encodeURIComponent(id)}&limit=20`).then((w) => { S.wins = Array.isArray(w) ? w : []; renderFeed(); }).catch(() => {});
+      loadMarket();
       const [k, t] = modeLabel(); setPill(k, t);
       if (!silent) {
         history.replaceState(null, '', `?setId=${encodeURIComponent(id)}${S.mode === 'demo' ? '&demo=1' : ''}`);
@@ -873,7 +980,7 @@
     const O = location.origin;
     const U = APP_URL;
     // 로그인 쿠키는 보내지 않고(credentials:'omit') 공개 경로만, 비공개 필드는 지워서 전달
-    const code = `(()=>{const O=${JSON.stringify(O)},U=${JSON.stringify(U)};if(!/(^|\\.)legendkuji\\.com$/.test(location.hostname)){alert('전설의쿠지샵(legendkuji.com) 페이지에서 눌러 주세요.');return}const id=new URLSearchParams(location.search).get('setId')||'';const w=window.open(U+'?bridge=1'+(id?'&setId='+encodeURIComponent(id):'&rank=1'),'kujiradar');if(!w){alert('팝업이 차단됐어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.');return}const ok=p=>/^\\/online-kuji\\/(sets(\\/[A-Za-z0-9_-]+)?|stats|live-wins)(\\?[A-Za-z0-9=&_%.-]*)?$/.test(p);const cl=s=>{if(s&&typeof s==='object'){['gridOrder','posMap','test_whitelist','isWhitelisted'].forEach(k=>delete s[k]);['prizes','prizeSummary'].forEach(k=>(s[k]||[]).forEach(p=>p&&delete p.assignedNums))}return s};if(window.__kr)window.removeEventListener('message',window.__kr);window.__kr=async e=>{const m=e.data;if(e.origin!==O||!m||m.type!=='kuji-radar-req')return;let r;try{if(!ok(m.path))throw new Error('blocked');const x=await fetch(m.path,{credentials:'omit',cache:'no-store'});if(!x.ok)throw new Error('HTTP '+x.status);const d=await x.json();r={ok:true,data:Array.isArray(d)?d.map(cl):cl(d)}}catch(err){r={ok:false,error:String(err&&err.message||err)}}e.source.postMessage({type:'kuji-radar-res',id:m.id,...r},O)};window.addEventListener('message',window.__kr)})();`;
+    const code = `(()=>{const O=${JSON.stringify(O)},U=${JSON.stringify(U)};if(!/(^|\\.)legendkuji\\.com$/.test(location.hostname)){alert('전설의쿠지샵(legendkuji.com) 페이지에서 눌러 주세요.');return}const id=new URLSearchParams(location.search).get('setId')||'';const w=window.open(U+'?bridge=1'+(id?'&setId='+encodeURIComponent(id):'&rank=1'),'kujiradar');if(!w){alert('팝업이 차단됐어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.');return}const ok=p=>/^\\/(online-kuji\\/(sets(\\/[A-Za-z0-9_-]+)?|stats|live-wins)|market\\/products)(\\?[A-Za-z0-9=&_%.-]*)?$/.test(p);const cl=s=>{if(s&&typeof s==='object'){['gridOrder','posMap','test_whitelist','isWhitelisted'].forEach(k=>delete s[k]);['prizes','prizeSummary'].forEach(k=>(s[k]||[]).forEach(p=>p&&delete p.assignedNums))}return s};if(window.__kr)window.removeEventListener('message',window.__kr);window.__kr=async e=>{const m=e.data;if(e.origin!==O||!m||m.type!=='kuji-radar-req')return;let r;try{if(!ok(m.path))throw new Error('blocked');const x=await fetch(m.path,{credentials:'omit',cache:'no-store'});if(!x.ok)throw new Error('HTTP '+x.status);const d=await x.json();r={ok:true,data:Array.isArray(d)?d.map(cl):cl(d)}}catch(err){r={ok:false,error:String(err&&err.message||err)}}e.source.postMessage({type:'kuji-radar-res',id:m.id,...r},O)};window.addEventListener('message',window.__kr)})();`;
     return `javascript:${encodeURIComponent(code)}`;
   }
 
@@ -948,7 +1055,10 @@
     });
     $('#prizeTable').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('price-in')) e.target.blur(); });
     $('#prizeTable').addEventListener('focusin', (e) => { if (e.target.classList.contains('price-in')) e.target.select(); });
-    $('#prizeTable').addEventListener('click', (e) => { if (e.target.closest('#btnPrizeMore')) { S.prizeAll = !S.prizeAll; renderPrizes(); } });
+    $('#prizeTable').addEventListener('click', (e) => {
+      if (e.target.closest('#btnPrizeMore')) { S.prizeAll = !S.prizeAll; renderPrizes(); return; }
+      const mb = e.target.closest('.mk-btn'); if (mb) openMarketModal(mb.dataset.mk);
+    });
     $('#showSoldOut').addEventListener('change', () => S.model && renderPrizes());
 
     // numbers

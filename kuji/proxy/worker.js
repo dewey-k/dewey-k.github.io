@@ -12,7 +12,7 @@ const ALLOWED_ORIGINS = [
   'http://localhost:8080',
   'http://127.0.0.1:8080',
 ];
-const PATH_RE = /^\/online-kuji\/(sets(\/[A-Za-z0-9_-]+)?|stats|live-wins)(\?[A-Za-z0-9=&_%.-]*)?$/;
+const PATH_RE = /^\/(online-kuji\/(sets(\/[A-Za-z0-9_-]+)?|stats|live-wins)|market\/products)(\?[A-Za-z0-9=&_%.-]*)?$/;
 const PRIVATE_FIELDS = ['gridOrder', 'posMap', 'test_whitelist', 'isWhitelisted'];
 
 function clean(d) {
