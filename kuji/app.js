@@ -190,33 +190,37 @@
     const U = n.toUpperCase();
     const has = (...k) => k.some((x) => U.includes(x.toUpperCase()));
     const scale = (n.match(/1\/(\d{1,2})/) || [])[1];
-    if (has('레진')) return 350000;
+    // 프리미엄 브랜드(스케일 피규어 시세가 높게 형성되는 라인)
+    const premium = has('애니플렉스', 'ANIPLEX', '굿스마일', 'GOODSMILE', 'GSC', '벨파인', 'BELLFINE',
+      'F:NEX', 'FNEX', '페넥스', '이스트림', 'ESTREAM', '스피리테일', 'SPIRITALE', '코토부키야', 'KOTOBUKIYA');
+    if (has('레진')) return 400000;
     if (scale) {
       const s = +scale;
-      if (s <= 4) return 300000;
-      if (s <= 7) return 200000;
-      if (s <= 8) return 160000;
-      if (s <= 12) return 60000;
+      if (s <= 4) return 450000;
+      if (s <= 6) return 380000;
+      if (s <= 7) return premium ? 350000 : 260000;
+      if (s <= 8) return premium ? 230000 : 170000;
+      if (s <= 12) return 90000;
       // 1/16 등 소형 스케일은 일반 경품 피규어 수준으로 보고 아래 규칙으로 계속 판단
-    } else if (has('스케일')) return 170000;
-    if (has('애니플렉스', 'ANIPLEX')) return 170000;
-    if (has('GEM', 'G.E.M')) return 140000;
-    if (has('DX')) return 120000;
-    if (has('9종', '24체')) return 70000;
-    if (has('라스트원', 'LAST ONE')) return 70000;
-    if (has('MASTERLISE', '마스터라이즈')) return 45000;
-    if (has('특별상')) return 50000;
+    } else if (has('스케일')) return premium ? 320000 : 220000;
+    if (has('애니플렉스', 'ANIPLEX')) return 220000;
+    if (has('GEM', 'G.E.M')) return 170000;
+    if (has('DX')) return 180000;
+    if (has('9종', '24체')) return 90000;
+    if (has('라스트원', 'LAST ONE')) return isTop ? 90000 : 70000;
+    if (has('MASTERLISE', '마스터라이즈')) return 90000;
+    if (has('특별상')) return 60000;
     const goods = has('아크릴', '타월', '타올', '파일', '스티커', '고무', '러버', '포스터', '코스터', '스트랩', '문구', '배지', '뱃지',
       '키링', '키홀더', '손수건', '컵', '접시', '어소트', '아소트', '매력', '보드', '파우치', '마그넷', '퍼펫', '카드', '머그', '토트', '백', '소품함', '랜덤');
-    if (goods) return isTop ? 18000 : 6000;
+    if (goods) return isTop ? 20000 : 7000;
+    if (has('봉제', '인형', '담요', '쿠션')) return 45000;
     const nameLetter = (n.match(/(?:^|[\s(])([A-H])상/) || [])[1];
     const rankLetter = season === '정식쿠지' && isTop ? (String(rank || '').match(/^([A-H])상$/) || [])[1] : null;
     const letter = nameLetter || rankLetter;
-    const byLetter = { A: 65000, B: 50000, C: 38000, D: 30000, E: 22000, F: 15000, G: 10000, H: 8000 };
+    const byLetter = { A: 85000, B: 62000, C: 46000, D: 36000, E: 26000, F: 17000, G: 11000, H: 9000 };
     if (letter) return byLetter[letter];
-    if (has('봉제', '인형', '담요', '쿠션')) return 35000;
-    if (has('피규어')) return 50000;
-    return isTop ? 35000 : 6000;
+    if (has('피규어')) return 60000;
+    return isTop ? 45000 : 7000;
   }
   function priceOf(key, est) {
     const v = priceBook[key];
