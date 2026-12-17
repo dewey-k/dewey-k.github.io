@@ -442,6 +442,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .method dt { font-weight: 800; }
 .method dd { margin: 0; color: var(--slate-600); }
 @media (max-width: 640px) { .method dl { grid-template-columns: 1fr; gap: 2px; } .method dd { margin-bottom: 10px; } }
+.method-sub { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.method-sub summary h3 { display: inline; margin: 0; font-size: 15px; font-weight: 800; }
+.method-sub .method-body { margin-top: 12px; }
+.method-sub p { margin: 0 0 12px; color: var(--slate-600); }
+.why-list { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 10px; }
+.why-list li { color: var(--slate-600); line-height: 1.55; }
+.why-list b { color: var(--slate-800); }
 
 /* footer */
 .footer { background: var(--ink); color: #b4b7dd; padding: 28px 0 40px; font-size: 13px; }
