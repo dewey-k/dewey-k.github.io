@@ -161,7 +161,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   width: 100%; height: 52px; padding: 0 14px 0 42px; border: 0; outline: 0; border-radius: 12px;
   background: transparent; color: #fff; font-size: 15px;
 }
-.link-field input::placeholder { color: #6f73a8; }
+.link-field input::placeholder { color: #868ac0; }
 .link-help { margin: 10px 4px 0; font-size: 13px; color: #8e92c4; }
 .link-help b { color: #c7c9ea; }
 .link-help code { background: rgba(255,255,255,.08); color: #c7d2fe; }

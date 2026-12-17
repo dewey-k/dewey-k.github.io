@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-12-17T16:15:08.535Z",
         "reason": "Intentional: matches the reference site's hero gradient headline (user asked to mirror legendkuji UI)"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "kuji/index.html"
+        ],
+        "createdAt": "2026-12-17T16:27:16.553Z",
+        "reason": "False positive: hero/footer text sits on dark #0a0818 background, measured 5.3–12:1 (detector assumes light body bg); placeholder fixed to 4.9:1"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "kuji/index.html"
+        ],
+        "createdAt": "2026-12-17T16:27:16.559Z",
+        "reason": "Intentional: mirrors the reference site's gradient hero headline per user request"
       }
     ]
   }
