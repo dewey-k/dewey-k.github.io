@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "kuji/app.css"
+        ],
+        "createdAt": "2026-12-17T16:15:08.535Z",
+        "reason": "Intentional: matches the reference site's hero gradient headline (user asked to mirror legendkuji UI)"
+      }
+    ]
+  }
+}

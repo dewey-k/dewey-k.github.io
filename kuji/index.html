@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0818" />
+  <title>꿀쿠지 레이더 · 온라인쿠지 실시간 분석기 (비공식)</title>
+  <meta name="description" content="온라인쿠지 링크만 넣으면 남은 1판 가격, 상위상 잔여, 당첨확률, 기대 회수율을 계산해 진입 여부와 구매 장수를 추천하는 비공식 분석 도구." />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="app.css?v=1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍯</text></svg>" />
+</head>
+<body>
+  <a class="skip" href="#main">본문 바로가기</a>
+
+  <!-- ───────── Header ───────── -->
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="./" aria-label="꿀쿠지 레이더 홈">
+        <span class="brand-mark" aria-hidden="true">🍯</span>
+        <span class="brand-text">
+          <strong>꿀쿠지 레이더</strong>
+          <small>온라인쿠지 실시간 분석기</small>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <span id="connPill" class="pill pill-idle" role="status" aria-live="polite">
+          <span class="dot"></span><span class="pill-text">연결 대기</span>
+        </span>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="데이터 연결 · 설정 열기" title="데이터 연결 · 설정">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.96 4.6H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.04A1.7 1.7 0 0 0 20.96 10H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ───────── Hero / 입력 ───────── -->
+  <section class="hero">
+    <div class="hero-glow g1" aria-hidden="true"></div>
+    <div class="hero-glow g2" aria-hidden="true"></div>
+    <div class="wrap hero-in">
+      <span class="eyebrow"><span class="eyebrow-dot"></span>전설의쿠지 온라인쿠지 전용 · 비공식</span>
+      <h1>이 쿠지, <span class="grad">지금 들어가도</span> 될까?</h1>
+      <p class="hero-sub">쿠지 링크만 붙여넣으면 남은 1판 가격·상위상 잔여·당첨확률·시세 기반 기대 회수율을 계산해<br class="br-d" /> 진입 여부와 추천 구매 장수를 알려드려요.</p>
+
+      <form id="linkForm" class="link-form" autocomplete="off" novalidate>
+        <label for="linkInput" class="link-label">쿠지 링크 또는 세트 ID</label>
+        <div class="link-row">
+          <div class="link-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
+            <input id="linkInput" name="link" type="text" inputmode="url" spellcheck="false"
+              placeholder="https://legendkuji.com/shop.html?tab=tabOnlineKuji&setId=…" aria-describedby="linkHelp linkError" />
+          </div>
+          <button class="btn btn-primary btn-lg" type="submit" id="btnAnalyze">
+            <span class="btn-label">분석하기</span>
+          </button>
+        </div>
+        <p id="linkError" class="field-error" role="alert" hidden></p>
+        <p id="linkHelp" class="link-help">쿠지 화면에서 <b>공유</b> 링크를 복사하거나, 주소창의 <code>setId=</code> 값을 넣어도 돼요.</p>
+      </form>
+
+      <div class="hero-chips">
+        <button class="chip" type="button" id="btnRanking">🏆 지금 꿀쿠지 랭킹</button>
+        <button class="chip" type="button" id="btnDemo">🧪 데모 데이터로 체험</button>
+        <button class="chip" type="button" id="btnHowto">📘 실시간 연결 방법</button>
+      </div>
+    </div>
+  </section>
+
+  <main id="main" class="main">
+    <div class="wrap">
+
+      <!-- 연결 안내 (데이터를 못 가져왔을 때) -->
+      <section id="connectPanel" class="card connect" hidden aria-labelledby="connectTitle">
+        <div class="card-head">
+          <span class="tile tile-amber" aria-hidden="true">🔌</span>
+          <div>
+            <h2 id="connectTitle">실시간 데이터 연결이 필요해요</h2>
+            <p class="muted">전설의쿠지 서버는 다른 사이트에서 데이터를 직접 읽지 못하게 막혀 있어요. 아래 방법 중 하나로 연결해 주세요.</p>
+          </div>
+        </div>
+        <div class="connect-grid">
+          <article class="connect-opt">
+            <h3><span class="num">1</span>북마클릿 <em class="tag tag-good">추천 · 설치 1회</em></h3>
+            <p>전설의쿠지 페이지에서 북마크를 한 번 누르면, 로그인 없이 이 분석기로 <b>실시간 데이터</b>가 계속 전달돼요.</p>
+            <button class="btn btn-ghost" type="button" data-open-settings="bridge">설치 방법 보기</button>
+          </article>
+          <article class="connect-opt">
+            <h3><span class="num">2</span>프록시 주소 연결</h3>
+            <p>무료 Cloudflare Worker 주소를 등록하면 링크만 넣어도 자동 분석·자동 갱신돼요.</p>
+            <button class="btn btn-ghost" type="button" data-open-settings="proxy">프록시 설정</button>
+          </article>
+          <article class="connect-opt">
+            <h3><span class="num">3</span>JSON 붙여넣기</h3>
+            <p>세트 데이터 주소를 열어 전체 복사 후 붙여넣으면 바로 분석해요.</p>
+            <button class="btn btn-ghost" type="button" data-open-settings="paste">붙여넣기 열기</button>
+          </article>
+        </div>
+      </section>
+
+      <!-- 로딩 스켈레톤 -->
+      <section id="loading" class="skeleton-wrap" hidden aria-busy="true" aria-label="분석 중">
+        <div class="sk sk-head"></div>
+        <div class="sk-row"><div class="sk sk-card"></div><div class="sk sk-card"></div></div>
+        <div class="sk sk-table"></div>
+      </section>
+
+      <!-- ───────── 분석 결과 ───────── -->
+      <section id="result" hidden>
+
+        <!-- 세트 헤더 -->
+        <div class="card set-head">
+          <div id="setImg" class="set-img ph" aria-hidden="true">🎁</div>
+          <div class="set-meta">
+            <div class="set-tags" id="setTags"></div>
+            <h2 id="setTitle" class="set-title"></h2>
+            <div class="progress" role="progressbar" aria-label="판매 진행률" aria-valuemin="0" aria-valuemax="100" id="setProgress">
+              <div class="progress-fill" id="setProgressFill"></div>
+            </div>
+            <div class="set-sub">
+              <span id="setSold"></span>
+              <span class="sep" aria-hidden="true">·</span>
+              <span id="setUpdated" class="muted"></span>
+            </div>
+          </div>
+          <div class="set-actions">
+            <label class="switch" title="실시간 자동 갱신">
+              <input type="checkbox" id="autoRefresh" />
+              <span class="switch-ui" aria-hidden="true"></span>
+              <span class="switch-label">자동 갱신</span>
+            </label>
+            <button class="btn btn-ghost btn-sm" type="button" id="btnRefresh">새로고침</button>
+            <a class="btn btn-ghost btn-sm" id="btnOpenSite" target="_blank" rel="noopener noreferrer">쿠지 열기 ↗</a>
+          </div>
+        </div>
+
+        <!-- 판정 -->
+        <div class="grid-verdict">
+          <div class="card verdict" id="verdictCard">
+            <div class="gauge-wrap">
+              <svg class="gauge" viewBox="0 0 120 70" aria-hidden="true">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0" x2="1">
+                    <stop offset="0" stop-color="#ef4444"/><stop offset=".45" stop-color="#f59e0b"/><stop offset=".7" stop-color="#facc15"/><stop offset="1" stop-color="#22c55e"/>
+                  </linearGradient>
+                </defs>
+                <path d="M10 62 A50 50 0 0 1 110 62" class="gauge-track"/>
+                <path d="M10 62 A50 50 0 0 1 110 62" class="gauge-val" id="gaugeVal"/>
+              </svg>
+              <div class="gauge-num"><strong id="honeyScore">–</strong><span>꿀지수</span></div>
+            </div>
+            <div class="verdict-body">
+              <span class="verdict-badge" id="verdictBadge">–</span>
+              <h3 id="verdictTitle" class="verdict-title">–</h3>
+              <p id="verdictReason" class="verdict-reason"></p>
+            </div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi"><span class="kpi-label">남은 1판 가격</span><strong class="kpi-val" id="kpiBoard">–</strong><span class="kpi-sub" id="kpiBoardSub"></span></div>
+            <div class="kpi"><span class="kpi-label">남은 상위상</span><strong class="kpi-val" id="kpiTop">–</strong><span class="kpi-sub" id="kpiTopSub"></span></div>
+            <div class="kpi"><span class="kpi-label">장당 상위상 확률</span><strong class="kpi-val" id="kpiProb">–</strong><span class="kpi-sub" id="kpiProbSub"></span></div>
+            <div class="kpi"><span class="kpi-label">기대 회수율</span><strong class="kpi-val" id="kpiRoi">–</strong><span class="kpi-sub" id="kpiRoiSub"></span></div>
+          </div>
+        </div>
+
+        <!-- 구매 장수 추천 -->
+        <div class="card" aria-labelledby="planTitle">
+          <div class="card-head">
+            <span class="tile tile-indigo" aria-hidden="true">🎯</span>
+            <div class="grow">
+              <h2 id="planTitle">몇 장 사는 게 좋을까?</h2>
+              <p class="muted">남은 상품 구성으로 <b>몬테카를로 시뮬레이션</b>을 돌려 장수별 결과를 비교했어요.</p>
+            </div>
+            <div class="budget">
+              <label for="budgetInput">내 예산</label>
+              <div class="input-suffix">
+                <input id="budgetInput" type="text" inputmode="numeric" placeholder="제한 없음" />
+                <span>원</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="plan-hero" id="planHero"></div>
+
+          <div class="table-scroll">
+            <table class="tbl" id="planTable">
+              <caption class="sr-only">구매 장수별 시뮬레이션 결과</caption>
+              <thead><tr>
+                <th scope="col">장수</th><th scope="col">비용</th><th scope="col">상위상 1개+ 확률</th>
+                <th scope="col">예상 상위상</th><th scope="col">기대 손익</th><th scope="col">이익 확률</th><th scope="col"><span class="sr-only">선택</span></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="sim" id="simBox">
+            <div class="sim-head">
+              <h3 id="simTitle">결과 분포</h3>
+              <div class="seg" role="tablist" aria-label="시뮬레이션 장수 선택" id="simSeg"></div>
+            </div>
+            <div id="simChart" class="sim-chart"></div>
+            <p class="sim-note muted" id="simNote"></p>
+          </div>
+        </div>
+
+        <!-- 상품별 시세 -->
+        <div class="card" aria-labelledby="prizeTitle">
+          <div class="card-head">
+            <span class="tile tile-pink" aria-hidden="true">🏷️</span>
+            <div class="grow">
+              <h2 id="prizeTitle">남은 상품 · 시세</h2>
+              <p class="muted">시세는 <b>추정값</b>으로 시작해요. 실제 거래가로 고치면 모든 판단이 즉시 다시 계산되고, 이 브라우저에 저장돼요.</p>
+            </div>
+            <div class="prize-tools">
+              <label class="switch small"><input type="checkbox" id="showSoldOut" /><span class="switch-ui" aria-hidden="true"></span><span class="switch-label">소진 포함</span></label>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="tbl tbl-prize" id="prizeTable">
+              <caption class="sr-only">상품별 잔여 수량과 시세</caption>
+              <thead><tr>
+                <th scope="col">등급</th><th scope="col">상품</th><th scope="col">잔여</th><th scope="col">당첨확률</th>
+                <th scope="col">시세 (원)</th><th scope="col">장당 기대값 기여</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="foot-note muted" id="prizeFoot"></p>
+        </div>
+
+        <div class="grid-2">
+          <!-- 번호 추천 -->
+          <div class="card" aria-labelledby="numTitle">
+            <div class="card-head">
+              <span class="tile tile-emerald" aria-hidden="true">🔢</span>
+              <div class="grow">
+                <h2 id="numTitle">어떤 번호를 고를까?</h2>
+                <p class="muted">남은 번호 <b id="numRemain">0</b>개는 모두 당첨확률이 <b>똑같이</b> 1/<span id="numRemain2">0</span>이에요. 고민 대신 공정 난수로 골고루 골라 드려요.</p>
+              </div>
+            </div>
+            <div class="num-ctrl">
+              <label for="pickCount">뽑을 개수</label>
+              <div class="stepper">
+                <button type="button" class="step" data-step="-1" aria-label="하나 줄이기">−</button>
+                <input id="pickCount" type="number" min="1" value="5" inputmode="numeric" />
+                <button type="button" class="step" data-step="1" aria-label="하나 늘리기">+</button>
+              </div>
+              <button class="btn btn-primary" type="button" id="btnPick">추천 번호 뽑기</button>
+            </div>
+            <div class="picked" id="picked" aria-live="polite"></div>
+            <details class="board-details">
+              <summary>판매 현황판 보기 <span class="muted" id="boardLegendSummary"></span></summary>
+              <div class="board-legend"><span><i class="lg lg-open"></i>남은 번호</span><span><i class="lg lg-sold"></i>판매됨</span><span><i class="lg lg-top"></i>판매된 상위상</span><span><i class="lg lg-pick"></i>추천</span></div>
+              <div class="board" id="board"></div>
+            </details>
+          </div>
+
+          <!-- 실시간 피드 · 추이 -->
+          <div class="card" aria-labelledby="feedTitle">
+            <div class="card-head">
+              <span class="tile tile-amber" aria-hidden="true">📈</span>
+              <div class="grow">
+                <h2 id="feedTitle">흐름 · 실시간 당첨</h2>
+                <p class="muted">이 브라우저에 쌓인 스냅샷으로 판매 속도와 꿀도 변화를 추적해요.</p>
+              </div>
+            </div>
+            <div class="trend" id="trend"></div>
+            <h3 class="sub-h">최근 상위상 당첨</h3>
+            <ul class="feed" id="feed"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── 랭킹 ───────── -->
+      <section id="ranking" class="card" hidden aria-labelledby="rankTitle">
+        <div class="card-head">
+          <span class="tile tile-yellow" aria-hidden="true">🏆</span>
+          <div class="grow">
+            <h2 id="rankTitle">지금 꿀쿠지 랭킹</h2>
+            <p class="muted" id="rankSub">진행 중인 모든 온라인쿠지를 꿀지수 순으로 정렬했어요.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="btnRankRefresh">새로고침</button>
+        </div>
+        <ol class="rank-list" id="rankList"></ol>
+      </section>
+
+      <!-- 계산 기준 -->
+      <section class="card method" aria-labelledby="methodTitle">
+        <details>
+          <summary><h2 id="methodTitle">📐 어떻게 계산하나요?</h2></summary>
+          <div class="method-body">
+            <dl>
+              <dt>남은 1판 가격</dt><dd>남은 장수 × 장당 가격. 남은 걸 전부 사면 라스트원까지 확정으로 받아요.</dd>
+              <dt>장당 상위상 확률</dt><dd>남은 상위상 수 ÷ 남은 장수. 초기 확률과 비교한 값이 <b>꿀도</b>예요 (1.0배 초과면 처음보다 유리해진 판).</dd>
+              <dt>기대 회수율</dt><dd>(남은 상품 시세 합 ÷ 남은 장수) ÷ 장당 가격. 100%를 넘으면 평균적으로 쓴 돈보다 시세가 더 큰 상품을 받는다는 뜻이에요.</dd>
+              <dt>꿀지수</dt><dd>기대 회수율을 0~100점으로 환산했어요. 회수율 100%가 60점이에요. 75점 이상 꿀쿠지, 60점 이상 진입 가능, 45점 미만 비추천.</dd>
+              <dt>장수 추천</dt><dd>남은 상품 묶음에서 실제 뽑기처럼 중복 없이 뽑는 시뮬레이션을 수천 번 돌려, 예산 안에서 <b>이익 확률</b>과 <b>기대 손익</b>이 가장 좋은 장수를 골라요.</dd>
+              <dt>번호 추천</dt><dd>공정한 쿠지에서는 남은 번호의 당첨확률이 모두 같아요. 브라우저 보안 난수로 판 전체에 고르게 퍼지도록 골라 드려요.</dd>
+            </dl>
+            <p class="muted">시세는 사용자가 입력한 값과 추정값을 기준으로 해요. 실제 중고 시세·배송비·상품 상태에 따라 결과가 달라질 수 있어요.</p>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p><b>꿀쿠지 레이더</b>는 전설의쿠지샵과 관계없는 <b>비공식</b> 개인 분석 도구입니다. 공개된 판매 현황만 읽으며 로그인 정보는 받지 않아요.</p>
+      <p class="muted">확률형 상품은 손실이 날 수 있어요. 여윳돈 안에서 즐겨 주세요. 분석 결과는 참고용이며 당첨을 보장하지 않습니다.</p>
+    </div>
+  </footer>
+
+  <!-- ───────── 설정 시트 ───────── -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <aside class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-head">
+      <h2 id="sheetTitle">데이터 연결 · 설정</h2>
+      <button class="icon-btn dark" type="button" id="btnSheetClose" aria-label="설정 닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-tabs" role="tablist" aria-label="설정 탭">
+      <button role="tab" type="button" data-tab="bridge" aria-selected="true">북마클릿</button>
+      <button role="tab" type="button" data-tab="proxy" aria-selected="false">프록시</button>
+      <button role="tab" type="button" data-tab="paste" aria-selected="false">붙여넣기</button>
+      <button role="tab" type="button" data-tab="prefs" aria-selected="false">계산 설정</button>
+    </div>
+
+    <div class="sheet-body">
+      <section data-panel="bridge" role="tabpanel">
+        <h3>북마클릿으로 실시간 연결 <em class="tag tag-good">추천</em></h3>
+        <p class="muted">서버 없이 동작해요. 전설의쿠지 페이지가 직접 공개 판매 현황을 읽어 이 분석기로 전달합니다. 로그인 정보·쿠키는 전달하지 않아요.</p>
+        <ol class="steps">
+          <li><b>PC:</b> 아래 버튼을 브라우저 <b>북마크바로 끌어다 놓기</b><br/>
+            <a class="bookmarklet" id="bookmarklet" href="#">🍯 꿀쿠지 분석</a>
+            <span class="muted small">(클릭하지 말고 드래그)</span></li>
+          <li><b>모바일:</b> 아무 페이지나 북마크 추가 → 북마크 편집에서 이름을 <code>꿀쿠지</code>, 주소를 아래 코드로 바꿔 저장
+            <div class="code-box"><textarea id="bookmarkletCode" readonly rows="3" aria-label="북마클릿 코드"></textarea><button class="btn btn-ghost btn-sm" type="button" id="btnCopyBm">코드 복사</button></div></li>
+          <li>전설의쿠지에서 원하는 <b>온라인쿠지를 연 상태</b>로 북마크 실행 (모바일은 주소창에 <code>꿀쿠지</code> 입력 후 북마크 선택)</li>
+          <li>분석기 창이 열리고, 전설의쿠지 탭을 <b>열어 두는 동안</b> 자동 갱신돼요. 쿠지를 고르지 않고 실행하면 전체 랭킹이 열려요.</li>
+          <li class="muted">로그인하지 않은 상태라 로그인 화면으로 넘어가면 연결이 끊겨요. 그럴 땐 로그인 후 다시 실행하거나, 사이트 하단의 <b>이용약관·개인정보처리방침</b> 페이지에서 실행한 뒤 분석기에 링크를 붙여넣으세요.</li>
+        </ol>
+      </section>
+
+      <section data-panel="proxy" role="tabpanel" hidden>
+        <h3>프록시 주소 연결</h3>
+        <p class="muted">무료 Cloudflare Worker로 만든 읽기 전용 프록시 주소를 넣으면, 링크만으로 분석·자동 갱신이 돼요. 공개 판매 현황 경로만 통과시키고, 상품 위치 같은 비공개 필드는 지워서 전달해요.</p>
+        <label class="field-label" for="proxyInput">프록시 주소</label>
+        <div class="row-gap">
+          <input id="proxyInput" class="input" type="url" placeholder="https://kuji-proxy.내계정.workers.dev" spellcheck="false" />
+          <button class="btn btn-primary" type="button" id="btnProxySave">저장 · 연결 테스트</button>
+        </div>
+        <p class="field-msg" id="proxyMsg" role="status"></p>
+        <details class="mini">
+          <summary>Cloudflare Worker 만드는 법 (5분)</summary>
+          <ol class="steps">
+            <li><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a> 가입 (무료) → 로그인</li>
+            <li>왼쪽 메뉴 <b>Workers &amp; Pages</b> → <b>Create</b> → <b>Create Worker</b> → 이름 <code>kuji-proxy</code> → <b>Deploy</b></li>
+            <li><b>Edit code</b> → 기존 코드를 모두 지우고 <a href="proxy/worker.js" target="_blank" rel="noopener">proxy/worker.js</a> 내용을 붙여넣기 → <b>Deploy</b></li>
+            <li>상단에 표시된 <code>https://kuji-proxy.○○.workers.dev</code> 주소를 위 칸에 넣고 저장</li>
+          </ol>
+        </details>
+      </section>
+
+      <section data-panel="paste" role="tabpanel" hidden>
+        <h3>JSON 붙여넣기</h3>
+        <ol class="steps">
+          <li>아래 주소를 새 탭에서 열기 (세트 ID 입력 시 자동 완성)
+            <div class="code-box"><input id="pasteUrl" class="input" readonly aria-label="데이터 주소" /><a class="btn btn-ghost btn-sm" id="pasteUrlOpen" target="_blank" rel="noopener noreferrer">열기 ↗</a></div></li>
+          <li>화면의 글자를 <b>전체 선택(Ctrl+A) → 복사</b></li>
+          <li>아래에 붙여넣고 분석</li>
+        </ol>
+        <label class="field-label" for="pasteInput">세트 데이터 (JSON)</label>
+        <textarea id="pasteInput" class="input mono" rows="6" placeholder='{"id":"…","title":"…","prizes":[…]}'></textarea>
+        <p class="field-error" id="pasteError" role="alert" hidden></p>
+        <button class="btn btn-primary" type="button" id="btnPasteGo">붙여넣은 데이터 분석</button>
+      </section>
+
+      <section data-panel="prefs" role="tabpanel" hidden>
+        <h3>계산 설정</h3>
+        <label class="field-label" for="randomValue">랜덤굿즈 1개 가치</label>
+        <div class="input-suffix wide"><input id="randomValue" type="text" inputmode="numeric" /><span>원</span></div>
+        <p class="field-hint">랜덤굿즈·굿즈포인트 상품 1개를 얼마로 볼지 정해요.</p>
+
+        <label class="field-label" for="feeRate">재판매 손실률</label>
+        <div class="input-suffix wide"><input id="feeRate" type="text" inputmode="numeric" /><span>%</span></div>
+        <p class="field-hint">팔 때 드는 수수료·배송비·감가를 시세에서 빼고 계산해요 (기본 0%).</p>
+
+        <label class="field-label" for="refreshSec">자동 갱신 주기</label>
+        <select id="refreshSec" class="input">
+          <option value="10">10초</option><option value="15">15초</option><option value="30">30초</option><option value="60">60초</option>
+        </select>
+
+        <label class="switch prefs-switch"><input type="checkbox" id="notifyOn" /><span class="switch-ui" aria-hidden="true"></span><span class="switch-label">상위상 소진·꿀도 급등 시 브라우저 알림</span></label>
+
+        <div class="prefs-io">
+          <h4>시세 데이터</h4>
+          <div class="row-gap">
+            <button class="btn btn-ghost btn-sm" type="button" id="btnExport">시세 내보내기</button>
+            <label class="btn btn-ghost btn-sm" for="importFile">시세 가져오기</label>
+            <input type="file" id="importFile" accept="application/json" hidden />
+            <button class="btn btn-danger-ghost btn-sm" type="button" id="btnResetPrices">입력한 시세 모두 지우기</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <div class="toast-zone" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js?v=1" defer></script>
+</body>
+</html>
