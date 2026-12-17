@@ -271,8 +271,14 @@
             <div class="picked" id="picked" aria-live="polite"></div>
             <details class="board-details">
               <summary>판매 현황판 보기 <span class="muted" id="boardLegendSummary"></span></summary>
-              <div class="board-legend"><span><i class="lg lg-open"></i>남은 번호</span><span><i class="lg lg-sold"></i>판매됨</span><span><i class="lg lg-top"></i>판매된 상위상</span><span><i class="lg lg-pick"></i>추천</span></div>
+              <div class="seg" id="boardViews" role="tablist" aria-label="현황판 보기 방식">
+                <button type="button" class="seg-btn on" data-bview="num" role="tab" aria-selected="true">번호순</button>
+                <button type="button" class="seg-btn" data-bview="grid" role="tab" aria-selected="false">실제 배치</button>
+                <button type="button" class="seg-btn" data-bview="list" role="tab" aria-selected="false">오픈 목록</button>
+              </div>
+              <div class="board-legend" id="boardLegend"></div>
               <div class="board" id="board"></div>
+              <div class="board-list" id="boardList" hidden></div>
             </details>
           </div>
 

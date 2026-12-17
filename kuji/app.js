@@ -1,6 +1,6 @@
 /* 꿀쿠지 레이더 — 온라인쿠지 실시간 분석기 (비공식)
- * 공개 판매 현황만 읽습니다. 상품 위치(번호 배정·그리드 순서) 같은 비공개 필드는
- * 받는 즉시 버리며 어떤 계산에도 쓰지 않습니다.
+ * 공개 판매 현황만 읽습니다. 당첨 배정값(assignedNums)·posMap 등 비공개 필드는 받는 즉시 버립니다.
+ * 표시 순서 gridOrder는 오픈된 칸의 실제 보드 위치 표시에만 쓰며, 미오픈 당첨칸 예측에는 쓰지 않습니다.
  */
 (() => {
   'use strict';
@@ -16,7 +16,9 @@
     proxy: 'kr.proxy.v1',
     hist: 'kr.hist.v1:',
   };
-  const PRIVATE_FIELDS = ['gridOrder', 'posMap', 'test_whitelist', 'isWhitelisted'];
+  // gridOrder(표시 순서)는 오픈된 칸의 실제 보드 위치 표시에만 사용 — 공개·비노출성 검증 완료.
+  // 당첨 배정값 assignedNums와 posMap 등은 계속 즉시 폐기한다.
+  const PRIVATE_FIELDS = ['posMap', 'test_whitelist', 'isWhitelisted'];
   const DEFAULT_PREFS = { randomValue: 3000, feeRate: 0, refreshSec: 15, notify: false, budget: null };
 
   // ───────────────────────── tiny helpers
@@ -825,22 +827,67 @@
       ? S.picks.map((n, i) => `<span class="ball" style="animation-delay:${Math.min(i, 20) * 35}ms">${n}</span>`).join('')
       : '';
   }
+  const LG = {
+    open: '<span><i class="lg lg-open"></i>남은 번호</span>',
+    closed: '<span><i class="lg lg-closed"></i>미오픈</span>',
+    sold: '<span><i class="lg lg-sold"></i>판매됨</span>',
+    top: '<span><i class="lg lg-top"></i>판매된 상위상</span>',
+    pick: '<span><i class="lg lg-pick"></i>추천</span>',
+  };
   function renderBoard() {
     const m = S.model;
     const { sold, soldTop, hasInfo } = soldSets();
-    const board = $('#board');
+    const board = $('#board'), list = $('#boardList'), legend = $('#boardLegend');
     const total = m.totalCount;
-    if (!hasInfo || !total) { board.innerHTML = '<div class="empty">이 데이터에는 판매된 번호 목록이 없어요.</div>'; return; }
     const ranks = (m.set.soldRanks && typeof m.set.soldRanks === 'object') ? m.set.soldRanks : {};
+    const grid = Array.isArray(m.set.gridOrder) && m.set.gridOrder.length === total ? m.set.gridOrder : null;
+    const view = grid ? (S.bview || 'num') : 'num';
+    // 뷰 버튼: gridOrder 없으면 실제배치/오픈목록 비활성
+    $$('#boardViews .seg-btn').forEach((b) => {
+      const need = b.dataset.bview !== 'num';
+      b.disabled = need && !grid;
+      b.title = (need && !grid) ? 'gridOrder가 있는 데이터(실시간 연결 또는 데모 기본 쿠지)에서 볼 수 있어요' : '';
+      const on = b.dataset.bview === view;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+    });
+    if (!hasInfo || !total) { board.hidden = false; list.hidden = true; legend.innerHTML = ''; board.className = 'board'; board.innerHTML = '<div class="empty">이 데이터에는 판매된 번호 목록이 없어요.</div>'; return; }
+
+    // 오픈 목록 (표)
+    if (view === 'list') {
+      board.hidden = true; list.hidden = false;
+      legend.innerHTML = LG.sold + LG.top;
+      const rows = [];
+      for (let i = 0; i < total; i++) { const num = grid[i]; if (sold.has(num)) rows.push({ seq: i + 1, num, rank: ranks[num] || '', top: soldTop.has(num) }); }
+      rows.sort((a, b) => a.seq - b.seq);
+      list.innerHTML = `<p class="muted small board-list-sub">오픈된 <b>${fmt(rows.length)}</b>칸 · 순번(실제 보드 위치) · 번호 · 등급</p>`
+        + `<div class="otbl-wrap"><table class="otbl"><thead><tr><th>순번</th><th>번호</th><th>등급</th></tr></thead><tbody>`
+        + rows.map((r) => `<tr class="${r.top ? 'top' : ''}"><td>${fmt(r.seq)}</td><td><b>${r.num}</b></td><td>${esc(r.rank || '-')}</td></tr>`).join('')
+        + `</tbody></table></div>`;
+      return;
+    }
+
+    // 보드 (번호순 / 실제배치)
+    board.hidden = false; list.hidden = true;
     const size = total <= 400 ? 'big' : total <= 1500 ? 'mid' : 'sm';
     board.className = `board ${size}`;
     const pick = new Set(S.picks);
     let html = '';
-    for (let n = 1; n <= total; n++) {
-      const c = pick.has(n) ? 'p' : soldTop.has(n) ? 't' : sold.has(n) ? 's' : '';
-      const rk = ranks[n];
-      const tip = `${n}번${c === 'p' ? ' · 추천(미오픈)' : c === 't' ? ` · 오픈 · ${esc(rk || '상위상')}` : c === 's' ? ` · 오픈${rk ? ' · ' + esc(rk) : ''}` : ' · 미오픈'}`;
-      html += `<i class="${c}" title="${tip}">${n}</i>`;
+    if (view === 'grid') {
+      legend.innerHTML = LG.closed + LG.sold + LG.top;
+      for (let i = 0; i < total; i++) {
+        const num = grid[i], seq = i + 1;
+        if (!sold.has(num)) { html += `<i class="c" title="순번 ${seq} · 미오픈">·</i>`; continue; }
+        const c = soldTop.has(num) ? 't' : 's';
+        html += `<i class="${c}" title="순번 ${seq} · ${num}번 · ${esc(ranks[num] || '오픈')}">${num}</i>`;
+      }
+    } else {
+      legend.innerHTML = LG.open + LG.sold + LG.top + LG.pick;
+      for (let n = 1; n <= total; n++) {
+        const c = pick.has(n) ? 'p' : soldTop.has(n) ? 't' : sold.has(n) ? 's' : '';
+        const rk = ranks[n];
+        const tip = `${n}번${c === 'p' ? ' · 추천(미오픈)' : c === 't' ? ` · 오픈 · ${esc(rk || '상위상')}` : c === 's' ? ` · 오픈${rk ? ' · ' + esc(rk) : ''}` : ' · 미오픈'}`;
+        html += `<i class="${c}" title="${tip}">${n}</i>`;
+      }
     }
     board.innerHTML = html;
   }
@@ -1123,7 +1170,7 @@
     const O = location.origin;
     const U = APP_URL;
     // 로그인 쿠키는 보내지 않고(credentials:'omit') 공개 경로만, 비공개 필드는 지워서 전달
-    const code = `(()=>{const O=${JSON.stringify(O)},U=${JSON.stringify(U)};if(!/(^|\\.)legendkuji\\.com$/.test(location.hostname)){alert('전설의쿠지샵(legendkuji.com) 페이지에서 눌러 주세요.');return}const id=new URLSearchParams(location.search).get('setId')||'';const w=window.open(U+'?bridge=1'+(id?'&setId='+encodeURIComponent(id):'&rank=1'),'kujiradar');if(!w){alert('팝업이 차단됐어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.');return}const ok=p=>/^\\/(online-kuji\\/(sets(\\/[A-Za-z0-9_-]+)?|stats|live-wins)|market\\/products)(\\?[A-Za-z0-9=&_%.-]*)?$/.test(p);const cl=s=>{if(s&&typeof s==='object'){['gridOrder','posMap','test_whitelist','isWhitelisted'].forEach(k=>delete s[k]);['prizes','prizeSummary'].forEach(k=>(s[k]||[]).forEach(p=>p&&delete p.assignedNums))}return s};if(window.__kr)window.removeEventListener('message',window.__kr);window.__kr=async e=>{const m=e.data;if(e.origin!==O||!m||m.type!=='kuji-radar-req')return;let r;try{if(!ok(m.path))throw new Error('blocked');const x=await fetch(m.path,{credentials:'omit',cache:'no-store'});if(!x.ok)throw new Error('HTTP '+x.status);const d=await x.json();r={ok:true,data:Array.isArray(d)?d.map(cl):cl(d)}}catch(err){r={ok:false,error:String(err&&err.message||err)}}e.source.postMessage({type:'kuji-radar-res',id:m.id,...r},O)};window.addEventListener('message',window.__kr)})();`;
+    const code = `(()=>{const O=${JSON.stringify(O)},U=${JSON.stringify(U)};if(!/(^|\\.)legendkuji\\.com$/.test(location.hostname)){alert('전설의쿠지샵(legendkuji.com) 페이지에서 눌러 주세요.');return}const id=new URLSearchParams(location.search).get('setId')||'';const w=window.open(U+'?bridge=1'+(id?'&setId='+encodeURIComponent(id):'&rank=1'),'kujiradar');if(!w){alert('팝업이 차단됐어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.');return}const ok=p=>/^\\/(online-kuji\\/(sets(\\/[A-Za-z0-9_-]+)?|stats|live-wins)|market\\/products)(\\?[A-Za-z0-9=&_%.-]*)?$/.test(p);const cl=s=>{if(s&&typeof s==='object'){['posMap','test_whitelist','isWhitelisted'].forEach(k=>delete s[k]);['prizes','prizeSummary'].forEach(k=>(s[k]||[]).forEach(p=>p&&delete p.assignedNums))}return s};if(window.__kr)window.removeEventListener('message',window.__kr);window.__kr=async e=>{const m=e.data;if(e.origin!==O||!m||m.type!=='kuji-radar-req')return;let r;try{if(!ok(m.path))throw new Error('blocked');const x=await fetch(m.path,{credentials:'omit',cache:'no-store'});if(!x.ok)throw new Error('HTTP '+x.status);const d=await x.json();r={ok:true,data:Array.isArray(d)?d.map(cl):cl(d)}}catch(err){r={ok:false,error:String(err&&err.message||err)}}e.source.postMessage({type:'kuji-radar-res',id:m.id,...r},O)};window.addEventListener('message',window.__kr)})();`;
     return `javascript:${encodeURIComponent(code)}`;
   }
 
@@ -1224,6 +1271,10 @@
       pc.value = String(clamp((+pc.value || 1) + +b.dataset.step, 1, +pc.max || 9999));
     }));
     $('.board-details').addEventListener('toggle', (e) => { if (e.target.open && S.model) renderBoard(); });
+    $('#boardViews').addEventListener('click', (e) => {
+      const b = e.target.closest('.seg-btn'); if (!b || b.disabled) return;
+      S.bview = b.dataset.bview; if (S.model) renderBoard();
+    });
 
     // sheet
     $('#btnSettings').addEventListener('click', () => openSheet('bridge'));
