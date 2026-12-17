@@ -7,6 +7,7 @@
 <meta name="claude:search" content="An interactive 3D personal portfolio and resume site for a CX product manager in fintech. Tens of thousands of glowing particles morph from chaotic noise into a sphere, bar chart, helix, knot and galaxy as you scroll, and react to the cursor and clicks. Visitors browse career history, key metrics, fourteen project case studies in a modal, a draggable skill sphere and contact details. Similar to an award-style WebGL portfolio or creative developer landing page.">
 <meta name="description" content="SQL 데이터 분석과 LLM 자동화로 CX 시스템과 프로덕트를 개선하는 CX PM 곽태현의 포트폴리오">
 <link rel="canonical" href="https://dewey-k.github.io/portfolio/">
+<link rel="alternate" hreflang="en" href="https://dewey-k.github.io/portfolio/en/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:site_name" content="곽태현 포트폴리오">
@@ -51,11 +52,16 @@ nav a{text-decoration:none;font-size:14px;color:var(--mute);padding:10px 12px;bo
 nav a:hover,nav a.cur{color:var(--ink);background:rgba(255,255,255,.07)}
 #prog{position:fixed;top:0;left:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--coral),var(--mint));z-index:30}
 @media(max-width:820px){nav{display:none}}
+.lang{margin-left:12px;text-decoration:none;font:600 12px/1 var(--dx);letter-spacing:.06em;color:var(--mute);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:9px 12px}
+.lang b{color:var(--ink);font-weight:700}
+.lang:hover{color:var(--ink);border-color:rgba(255,255,255,.4)}
+@media(max-width:820px){.lang{margin-left:auto}}
+
 
 /* hero */
 #hero{min-height:100svh;display:grid;align-items:center;padding-top:120px}
 .hero-k{font-size:15px;color:var(--mute);display:flex;align-items:center;gap:10px;margin:0 0 18px}
-.hero-k b{color:var(--mint);font-weight:600}
+.hero-k b{color:var(--mint);font-weight:600;white-space:nowrap}
 .name{font:900 clamp(84px,19vw,260px)/.86 var(--kr);letter-spacing:-.06em;margin:0;background:linear-gradient(100deg,#fff 0%,#fff 35%,var(--mint) 50%,#fff 65%,#fff 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 7s ease-in-out infinite;filter:drop-shadow(0 0 40px rgba(93,255,180,.18))}
 @keyframes sheen{0%{background-position:100% 0}60%,100%{background-position:0 0}}
 .name-en{font:600 clamp(14px,1.6vw,20px)/1 var(--dx);color:var(--mute);margin:18px 0 0;letter-spacing:.02em}
@@ -294,6 +300,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <nav aria-label="섹션">
       <a href="#about">소개</a><a href="#metrics">성과</a><a href="#career">경력</a><a href="#projects">프로젝트</a><a href="#skills">역량</a><a href="#contact">연락</a>
     </nav>
+    <a class="lang" href="en/" hreflang="en" lang="en"><b>KO</b> / EN</a>
   </div>
 </header>
 

@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kwak Taehyun · CX PM Portfolio</title>
+<meta name="claude:search" content="An interactive 3D personal portfolio and resume site for a CX product manager in fintech. Tens of thousands of glowing particles morph from chaotic noise into a sphere, bar chart, helix, knot and galaxy as you scroll, and react to the cursor and clicks. Visitors browse career history, key metrics, fourteen project case studies in a modal, a draggable skill sphere and contact details. Similar to an award-style WebGL portfolio or creative developer landing page.">
+<meta name="description" content="Portfolio of Kwak Taehyun, a CX PM who improves CX systems and products with SQL analytics and LLM automation">
+<link rel="canonical" href="https://dewey-k.github.io/portfolio/en/">
+<link rel="alternate" hreflang="ko" href="https://dewey-k.github.io/portfolio/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Kwak Taehyun – Portfolio">
+<meta property="og:url" content="https://dewey-k.github.io/portfolio/en/">
+<meta property="og:title" content="Kwak Taehyun · CX PM Portfolio">
+<meta property="og:description" content="Portfolio of Kwak Taehyun, CX Product Manager">
+<meta property="og:image" content="https://dewey-k.github.io/portfolio/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A glowing green particle sphere on a dark background with the words Kwak Taehyun, CX Product Manager">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kwak Taehyun · CX PM Portfolio">
+<meta name="twitter:description" content="Portfolio of Kwak Taehyun, CX Product Manager">
+<meta name="twitter:image" content="https://dewey-k.github.io/portfolio/share.jpg">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305060a'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%235dffb4' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%235dffb4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#05060a;--ink:#eef1f6;--mute:#8d95a6;--line:rgba(255,255,255,.1);--mint:#5dffb4;--coral:#ff5c3a;--ice:#bcd4ff;--card:rgba(14,16,24,.62);--kr:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--dx:Unbounded,var(--kr)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;background:var(--bg)}
+body{margin:0;background:radial-gradient(1200px 800px at 70% 20%,rgba(93,255,180,.07),transparent 60%),radial-gradient(900px 700px at 15% 80%,rgba(255,92,58,.08),transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 var(--kr);overflow-x:clip;-webkit-font-smoothing:antialiased;word-break:keep-all}
+a{color:inherit}
+::selection{background:var(--mint);color:#04110b}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+main,header,footer{position:relative;z-index:2}
+.wrap{width:min(1240px,100% - 40px);margin-inline:auto}
+section{position:relative;padding:clamp(96px,14vh,160px) 0}
+
+/* nav */
+header{position:fixed;inset:0 0 auto 0;z-index:20;padding:14px 0;transition:background .4s,backdrop-filter .4s}
+header.on{background:rgba(5,6,10,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:24px}
+.logo{font:800 15px/1 var(--dx);text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo i{width:10px;height:10px;border-radius:50%;background:var(--mint);box-shadow:0 0 14px var(--mint);animation:pulse 2s infinite}
+@keyframes pulse{50%{transform:scale(.6);opacity:.6}}
+nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+nav a{text-decoration:none;font-size:14px;color:var(--mute);padding:10px 12px;border-radius:99px;transition:color .2s,background .2s}
+nav a:hover,nav a.cur{color:var(--ink);background:rgba(255,255,255,.07)}
+#prog{position:fixed;top:0;left:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--coral),var(--mint));z-index:30}
+@media(max-width:820px){nav{display:none}}
+.lang{margin-left:12px;text-decoration:none;font:600 12px/1 var(--dx);letter-spacing:.06em;color:var(--mute);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:9px 12px}
+.lang b{color:var(--ink);font-weight:700}
+.lang:hover{color:var(--ink);border-color:rgba(255,255,255,.4)}
+@media(max-width:820px){.lang{margin-left:auto}}
+
+
+/* hero */
+#hero{min-height:100svh;display:grid;align-items:center;padding-top:120px}
+.hero-k{font-size:15px;color:var(--mute);display:flex;align-items:center;gap:10px;margin:0 0 18px}
+.hero-k b{color:var(--mint);font-weight:600;white-space:nowrap}
+.name{font:900 clamp(84px,19vw,260px)/.86 var(--kr);letter-spacing:-.06em;margin:0;background:linear-gradient(100deg,#fff 0%,#fff 35%,var(--mint) 50%,#fff 65%,#fff 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 7s ease-in-out infinite;filter:drop-shadow(0 0 40px rgba(93,255,180,.18))}
+@keyframes sheen{0%{background-position:100% 0}60%,100%{background-position:0 0}}
+.name-en{font:600 clamp(14px,1.6vw,20px)/1 var(--dx);color:var(--mute);margin:18px 0 0;letter-spacing:.02em}
+.lede{font-size:clamp(22px,3vw,40px);line-height:1.25;font-weight:700;margin:40px 0 16px;max-width:17em;letter-spacing:-.02em}
+.lede em{font-style:normal;color:var(--coral)}
+.lede strong{color:var(--mint)}
+.sub{color:var(--mute);max-width:36em;margin:0;font-size:17px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:36px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:99px;font:600 15px/1 var(--kr);text-decoration:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:background .25s,border-color .25s,color .25s;will-change:transform}
+.btn:hover{border-color:rgba(255,255,255,.35)}
+.btn.pri{background:var(--mint);border-color:var(--mint);color:#04110b;box-shadow:0 0 40px rgba(93,255,180,.35)}
+.btn.pri:hover{background:#fff;border-color:#fff}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--mute);font-size:13px;text-align:center}
+.hint span.m{width:22px;height:36px;border:1.5px solid var(--mute);border-radius:12px;position:relative}
+.hint span.m::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;border-radius:2px;background:var(--mint);transform:translateX(-50%);animation:wheel 1.6s infinite}
+@keyframes wheel{to{transform:translate(-50%,12px);opacity:0}}
+
+/* generic */
+.eyebrow{font-size:14px;color:var(--mint);font-weight:600;margin:0 0 18px;display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:28px;height:1px;background:var(--mint)}
+h2{font:800 clamp(34px,5.4vw,72px)/1.05 var(--kr);letter-spacing:-.04em;margin:0 0 24px;max-width:14em}
+h2 .w{display:inline-block;white-space:nowrap}
+h2 .c{display:inline-block}
+h3{font-size:22px;line-height:1.3;margin:0 0 10px;letter-spacing:-.02em}
+.mute{color:var(--mute)}
+.half{max-width:620px}
+
+/* about */
+.caps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:56px;max-width:760px}
+.cap{background:rgba(8,10,16,.72);border:1px solid var(--line);border-radius:20px;padding:28px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .3s}
+.cap:hover{background:rgba(20,30,26,.85)}
+.cap h3{font-size:19px;display:flex;gap:10px;align-items:center}
+.cap h3 i{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint)}
+.cap p{margin:0;color:var(--mute);font-size:15px}
+@media(max-width:640px){.caps{grid-template-columns:minmax(0,1fr)}}
+
+/* marquee */
+.marq{overflow:hidden;border-block:1px solid var(--line);padding:22px 0;background:rgba(5,6,10,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.marq div{display:flex;gap:48px;width:max-content;animation:marq 38s linear infinite;font:600 clamp(22px,3vw,36px)/1 var(--dx);white-space:nowrap}
+.marq span:nth-child(odd){color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.5)}
+.marq span:nth-child(3n){color:var(--mint);-webkit-text-stroke:0}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* metrics */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+.kpi{position:relative;padding:32px 28px;border-radius:24px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:conic-gradient(from var(--a,0deg),transparent 0 70%,var(--mint) 85%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 6s linear infinite;opacity:.8}
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes spin{to{--a:360deg}}
+.kpi .v{font:800 clamp(44px,5.6vw,76px)/1 var(--dx);letter-spacing:-.04em;color:#fff;text-shadow:0 0 30px rgba(93,255,180,.35);white-space:nowrap}
+.kpi .v small{font-size:.42em;color:var(--mint);margin-left:4px;letter-spacing:0}
+.kpi .l{font-weight:700;margin:16px 0 4px;font-size:17px}
+.kpi .d{color:var(--mute);font-size:14px;margin:0}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.kpis{grid-template-columns:minmax(0,1fr)}}
+
+/* career */
+.jobs{display:grid;gap:24px;margin-top:56px}
+.job{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:40px;padding:40px;border-radius:28px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.job .co{font:800 clamp(32px,4vw,48px)/1 var(--kr);letter-spacing:-.04em;margin:0}
+.job .ro{color:var(--mint);font-weight:600;margin:12px 0 4px}
+.job .pe{color:var(--mute);font-size:14px;margin:0}
+.job .now{display:inline-flex;align-items:center;gap:8px;margin-top:18px;font-size:13px;padding:6px 12px;border-radius:99px;background:rgba(93,255,180,.1);color:var(--mint)}
+.job .now i{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:pulse 1.4s infinite}
+.job .sum{margin:0 0 24px;font-size:17px}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.hl li{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:20px;padding:16px 0;border-top:1px solid var(--line);align-items:baseline}
+.hl b{font:800 22px/1.1 var(--dx);color:var(--mint);letter-spacing:-.03em}
+.hl span{color:#cfd5e0;font-size:15px}
+.peer{display:flex;gap:20px;align-items:center;margin-top:24px;padding:20px 24px;border-radius:18px;background:rgba(93,255,180,.07);border:1px solid rgba(93,255,180,.2)}
+.peer b{font:800 40px/1 var(--dx);color:var(--mint)}
+.peer b small{font-size:16px;color:var(--mute)}
+.peer p{margin:0;font-size:15px}
+@media(max-width:820px){.job{grid-template-columns:minmax(0,1fr);padding:28px;gap:24px}.hl li{grid-template-columns:minmax(0,1fr);gap:4px}}
+
+/* projects */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:40px}
+.filters button{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font:600 14px/1 var(--kr);cursor:pointer;transition:all .25s}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:28px;perspective:1200px}
+.pc{position:relative;text-align:left;padding:28px;border-radius:24px;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;transform-style:preserve-3d;transform:rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s,opacity .4s;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden;display:flex;flex-direction:column;min-height:260px}
+.pc::after{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(93,255,180,.16),transparent 45%);opacity:0;transition:opacity .3s;pointer-events:none}
+.pc:hover{border-color:rgba(93,255,180,.45);box-shadow:0 30px 80px -30px rgba(93,255,180,.35)}
+.pc:hover::after{opacity:1}
+.pc .top{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mute)}
+.pc .no{font:600 13px/1 var(--dx);color:var(--mute)}
+.pc h3{margin:22px 0 auto;font-size:20px;transform:translateZ(30px)}
+.pc .k{margin-top:28px;font:800 clamp(26px,2.6vw,34px)/1.05 var(--dx);color:var(--mint);letter-spacing:-.03em;transform:translateZ(50px)}
+.pc .kl{font-size:13px;color:var(--mute);margin-top:6px}
+.pc .go{position:absolute;right:22px;bottom:24px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;transition:all .3s}
+.pc:hover .go{background:var(--mint);color:#04110b;border-color:var(--mint);transform:rotate(-45deg)}
+.pc.hide{display:none}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* dialog */
+dialog{width:min(920px,100% - 24px);max-height:calc(100svh - 40px);padding:0;border:1px solid rgba(255,255,255,.14);border-radius:28px;background:rgba(10,12,18,.96);color:var(--ink);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(93,255,180,.08)}
+dialog::backdrop{background:rgba(2,3,6,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+dialog[open]{animation:pop .45s cubic-bezier(.2,.9,.2,1)}
+@keyframes pop{from{opacity:0;transform:translateY(30px) scale(.96)}}
+.dh{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:14px 16px 14px 32px;background:rgba(10,12,18,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:2}
+.dh .meta{font-size:14px;color:var(--mute);margin-right:auto}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center;font-size:18px;transition:background .2s}
+.ib:hover{background:rgba(255,255,255,.08)}
+.db{padding:32px;overflow:auto}
+.db h3{font-size:clamp(24px,3vw,34px);margin:0 0 14px}
+.db .lead{color:#cfd5e0;margin:0 0 28px;font-size:17px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 28px;padding:20px;border-radius:18px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.facts dt{font-size:13px;color:var(--mute)}
+.facts dd{margin:4px 0 0;font-size:15px}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 32px}
+.st div{padding:20px;border-radius:18px;background:linear-gradient(160deg,rgba(93,255,180,.1),rgba(93,255,180,.02));border:1px solid rgba(93,255,180,.18)}
+.st b{display:block;font:800 clamp(20px,2.4vw,28px)/1.1 var(--dx);overflow-wrap:anywhere;color:var(--mint);letter-spacing:-.03em}
+.st span{display:block;margin-top:8px;font-size:14px;color:#cfd5e0}
+.blk{display:grid;grid-template-columns:minmax(0,88px) minmax(0,1fr);gap:20px;padding:20px 0;border-top:1px dashed rgba(255,255,255,.14)}
+.blk h4{margin:0;font-size:15px}
+.blk.res h4{color:var(--mint)}
+.blk p{margin:0}
+.blk ul{margin:0;padding-left:18px;display:grid;gap:8px}
+.note{margin-top:20px;padding:18px 20px;border-radius:16px;background:rgba(255,255,255,.05);font-size:15px}
+.note b{margin-right:8px}
+.tasks{margin-top:8px;display:grid;gap:0;font-size:14px}
+.tasks div{display:grid;grid-template-columns:minmax(0,80px) minmax(0,1fr) auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.tasks em{font-style:normal;color:var(--mute)}
+.tasks .ok{color:var(--mint);font-weight:700}
+@media(max-width:640px){.db{padding:22px}.dh{padding-left:20px}.facts{grid-template-columns:minmax(0,1fr)}.blk{grid-template-columns:minmax(0,1fr);gap:8px}}
+
+/* side */
+.side{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-top:56px}
+.feat{padding:40px;border-radius:28px;background:linear-gradient(150deg,rgba(255,92,58,.14),rgba(93,255,180,.08) 60%,rgba(14,16,24,.7));border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;flex-direction:column;gap:20px}
+.feat .badge{align-self:flex-start;font-size:13px;padding:6px 12px;border-radius:99px;background:rgba(93,255,180,.14);color:var(--mint);display:inline-flex;gap:8px;align-items:center}
+.feat .badge i{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:pulse 1.4s infinite}
+.feat h3{font:800 clamp(30px,3.6vw,46px)/1.05 var(--kr);letter-spacing:-.04em;margin:0}
+.feat p{margin:0;color:#cfd5e0}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mini div{padding:16px;border-radius:16px;background:rgba(0,0,0,.3)}
+.mini b{display:block;font:800 28px/1 var(--dx);color:#fff}
+.mini span{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:#cfd5e0}
+.stack2{display:grid;gap:18px}
+.side-b{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}
+.side-b h4{margin:6px 0 10px;font-size:15px;color:#e8ecf3}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px;margin-bottom:16px}
+.li{margin:0;padding-left:18px;color:var(--mute);font-size:14.5px;line-height:1.65}.li li{margin-bottom:4px}
+.tbl{overflow-x:auto;margin-bottom:16px}
+.rubric{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+.rubric th,.rubric td{border-top:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;color:var(--mute)}
+.rubric thead th{border-top:0;font-size:12.5px;font-weight:500}
+.rubric tbody th{color:#e8ecf3;white-space:nowrap;width:130px}.rubric tbody th small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.rubric .sc{white-space:nowrap;color:#5cf2b0;font-variant-numeric:tabular-nums}
+.gshots{display:grid;gap:10px;margin-top:14px}.gshots.phone{grid-template-columns:repeat(3,1fr)}.gshots.wide2{grid-template-columns:1fr 1fr}
+.gshots figure{margin:0;min-width:0}.gshots img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.gshots figcaption{margin-top:6px;font-size:12px;color:var(--mute);text-align:center}
+@media(max-width:900px){.cols2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.rubric{min-width:0}.rubric thead{display:none}.rubric tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);padding:8px 0}.rubric th,.rubric td{border:0;padding:2px 0}.rubric tbody th{width:auto}.rubric td:not(.sc){grid-column:1/-1;grid-row:2}.rubric .sc{grid-column:2;grid-row:1;text-align:right}}
+.spc{padding:28px;border-radius:24px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.spc p{margin:0 0 14px;color:var(--mute);font-size:15px}
+.sched{display:grid;gap:0;font-size:14px}
+.sched div{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.sched b{color:var(--mint);font-weight:600}
+@media(max-width:900px){.side{grid-template-columns:minmax(0,1fr)}.mini{grid-template-columns:repeat(2,minmax(0,1fr))}.feat{padding:28px}}
+
+/* skills */
+.skills{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center;margin-top:40px}
+#sphere{position:relative;aspect-ratio:1;width:100%;max-width:560px;justify-self:center;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#sphere:active{cursor:grabbing}
+#sphere span{position:absolute;left:50%;top:50%;white-space:nowrap;font-weight:700;font-size:clamp(13px,1.4vw,17px);padding:6px 12px;border-radius:99px;will-change:transform,opacity;transition:color .2s}
+#sphere span.hot{color:var(--mint);text-shadow:0 0 18px rgba(93,255,180,.8)}
+.sk{display:grid;gap:14px}
+.sk div{padding:22px 24px;border-radius:20px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sk h3{font-size:17px;margin:0 0 6px;color:var(--mint)}
+.sk p{margin:0;font-size:15px;color:#cfd5e0}
+@media(max-width:900px){.skills{grid-template-columns:minmax(0,1fr)}#sphere{max-width:400px}}
+
+/* certs */
+.certs{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;margin-top:48px}
+.cl{list-style:none;margin:0;padding:0}
+.cl li{display:flex;justify-content:space-between;gap:16px;padding:20px 0;border-top:1px solid var(--line);align-items:baseline;transition:padding .3s,color .3s}
+.cl li:hover{padding-left:12px;color:var(--mint)}
+.cl li span{font-size:14px;color:var(--mute);white-space:nowrap}
+.cl strong{font-size:18px}
+.cl small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+@media(max-width:820px){.certs{grid-template-columns:minmax(0,1fr)}}
+
+/* contact */
+#contact{min-height:100svh;display:grid;align-items:center;text-align:center}
+.big{font:800 clamp(40px,8vw,120px)/1 var(--kr);letter-spacing:-.06em;margin:0 0 28px}
+.big span{display:block;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.6)}
+.big span.f{color:var(--ink);-webkit-text-stroke:0}
+.mail{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:12px;align-items:center;margin-top:12px}
+.mail code{font:600 clamp(18px,2.4vw,28px)/1.2 var(--dx);color:var(--mint);overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,120px);padding:14px 22px;border-radius:99px;background:var(--mint);color:#04110b;font-weight:700;z-index:50;transition:transform .45s cubic-bezier(.2,.9,.2,1)}
+#toast.on{transform:translate(-50%,0)}
+footer{padding:32px 0 40px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* loader */
+#ld{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;transition:opacity .9s,visibility .9s}
+#ld.done{opacity:0;visibility:hidden}
+#ld .in{display:grid;gap:18px;justify-items:center}
+#ld .t{font:800 clamp(28px,5vw,48px)/1 var(--dx);letter-spacing:-.03em}
+#ld .t s{text-decoration:none;color:var(--coral)}
+#ld .t b{color:var(--mint)}
+#ld .bar{width:220px;height:2px;background:rgba(255,255,255,.1);overflow:hidden;border-radius:2px}
+#ld .bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--coral),var(--mint));animation:ldb 1.1s ease-in-out infinite}
+#ld p{margin:0;color:var(--mute);font-size:14px}
+@keyframes ldb{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+
+/* cursor */
+.cur-d,.cur-r{position:fixed;left:0;top:0;pointer-events:none;z-index:200;border-radius:50%;transform:translate(-100px,-100px)}
+.cur-d{width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--mint)}
+.cur-r{width:40px;height:40px;margin:-20px 0 0 -20px;border:1px solid rgba(255,255,255,.5);transition:width .3s,height .3s,margin .3s,background .3s,border-color .3s}
+.cur-r.big{width:84px;height:84px;margin:-42px 0 0 -42px;background:rgba(93,255,180,.12);border-color:var(--mint)}
+@media(hover:none),(pointer:coarse){.cur-d,.cur-r{display:none}}
+
+/* reveal */
+.js .rv{opacity:0;transform:translateY(40px);transition:opacity 1s cubic-bezier(.2,.8,.2,1),transform 1s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,0s)}
+.js .rv.in{opacity:1;transform:none}
+.js h2.sp .c{opacity:0;transform:translateY(.6em) rotate(8deg);transition:opacity .7s,transform .8s cubic-bezier(.2,.9,.2,1);transition-delay:calc(var(--i)*22ms)}
+.js h2.sp.in .c{opacity:1;transform:none}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.js .rv,.js h2.sp .c{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="ld" aria-hidden="true"><div class="in"><div class="t"><s>Noise</s> → <b>Signal</b></div><div class="bar"><i></i></div><p>Loading</p></div></div>
+<div id="prog"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="cur-d"></div><div class="cur-r"></div>
+
+<header id="hd">
+  <div class="wrap">
+    <a class="logo" href="#hero"><i></i>KWAK TAEHYUN</a>
+    <nav aria-label="Sections">
+      <a href="#about">About</a><a href="#metrics">Impact</a><a href="#career">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#contact">Contact</a>
+    </nav>
+    <a class="lang" href="../" hreflang="ko" lang="ko">KO / <b>EN</b></a>
+  </div>
+</header>
+
+<main>
+<section id="hero" data-m="0" data-x="2.4" data-o="1">
+  <div class="wrap">
+    <p class="hero-k rv"><b>CX PM</b> · 4 years in finance and fintech · CX Planning & Operations at Coupang</p>
+    <h1 class="name rv" style="--d:.1s">Kwak Taehyun</h1>
+    <p class="name-en rv" style="--d:.2s">CX Product Manager · Seoul</p>
+    <p class="lede rv" style="--d:.3s">I dig into <em>contact logs and web logs</em> to find what is breaking,<br>and see the fix <strong>through to release</strong>.</p>
+    <p class="sub rv" style="--d:.4s">A CX PM who improves CX systems and products with SQL analytics and LLM automation.</p>
+    <div class="ctas rv" style="--d:.5s">
+      <a class="btn pri mag" href="#projects">See 14 projects →</a>
+      <a class="btn mag" href="#contact">Get in touch</a>
+    </div>
+  </div>
+  <div class="hint"><span class="m"></span>Move the cursor to scatter the data, then click</div>
+</section>
+
+<section id="about" data-m="1" data-x="2.6" data-o=".9">
+  <div class="wrap">
+    <p class="eyebrow rv">About</p>
+    <h2 class="sp">2 years at KakaoBank, 2 years 2 months at Coupang. I pull my own data.</h2>
+    <p class="half rv mute" style="font-size:18px">Four years in finance and fintech, covering bank operations and CX planning and operations. I analyze VOC with raw data pulled from Genesys, iSmart and the database to find improvement items, and query customer web logs in SQL to trace the cause of errors. I define requirements for those items in PRDs (wiki), set priorities with engineering, design and PO, and follow them through to release.</p>
+    <div class="caps">
+      <div class="cap rv"><h3><i></i>CX Product · UI/UX</h3><p>Turn VOC findings into PRDs and work with engineering and PO through release. Managing 16 improvement items in 2026; 8 done with a first release out.</p></div>
+      <div class="cap rv" style="--d:.08s"><h3><i></i>Data Analysis · Query Tuning</h3><p>Raw data extraction from Genesys, iSmart and DB; SQL error analysis on web logs. Split a session query into 6 parallel parts: 2 min → 1 min.</p></div>
+      <div class="cap rv" style="--d:.16s"><h3><i></i>LLM Workflow Automation</h3><p>Python VOC Monitoring Framework, WBR report 90 → 30 min, review automation −50%, speaker separation for call recordings.</p></div>
+      <div class="cap rv" style="--d:.24s"><h3><i></i>Policy · QA</h3><p>Physical gift card CX SOP and legal risk review; 101 knowledge articles published. PI Audit 0.13% → 0.00%.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="marq" aria-hidden="true"><div id="mq"></div></div>
+
+<section id="metrics" data-m="2" data-x="-2.6" data-o=".85">
+  <div class="wrap">
+    <p class="eyebrow rv">Impact in numbers</p>
+    <h2 class="sp">CR 99.85%, PI Audit 0.00%.</h2>
+    <p class="half rv mute">Measured in Coupang Pay, WOW Card and seller loan CX, and in the KakaoBank garnishment team. Measurement periods vary by item.</p>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</section>
+
+<section id="career" data-m="3" data-x="3.2" data-o=".7">
+  <div class="wrap">
+    <p class="eyebrow rv">Experience</p>
+    <h2 class="sp">From KakaoBank's garnishment team to CX PM at Coupang.</h2>
+    <div class="jobs">
+      <article class="job rv">
+        <div>
+          <p class="co">Coupang</p>
+          <p class="ro">CX Planning & Operations · CX PM</p>
+          <p class="pe">Oct 2024 – Present · 2 yrs 2 mos</p>
+          <span class="now"><i></i>Present</span>
+        </div>
+        <div>
+          <p class="sum">CX product improvement, data-driven automation and CX policy for Coupang Pay (OSP), WOW Card and Seller Loans (CFN).</p>
+          <ul class="hl">
+            <li><b>5+</b><span>Built a VOC Monitoring Framework to catch customer-impacting issues early. Foreign-user PC KYC error fixed and released within 1 week.</span></li>
+            <li><b>99.84%</b><span>Set up and launched the physical gift card CX SOP. Q2 average CR above the 97.5% target.</span></li>
+            <li><b>90%+</b><span>During a personal-data leak, redesigned the IVR and recovered the answer rate within 2 weeks. Introduced Okta authentication for vendors.</span></li>
+            <li><b>−75%</b><span>Handled missing WOW Card promotion rewards. Inquiry handling 2 days → 0.5 days; rewards credited to 421 customers.</span></li>
+            <li><b>100%</b><span>Introduced web fax for Financial Fraud Refund Act requests. 100% legal deadline compliance; bank complaints 5 → 0 a month.</span></li>
+          </ul>
+        </div>
+      </article>
+      <article class="job rv">
+        <div>
+          <p class="co">KakaoBank</p>
+          <p class="ro">Operations Support · Garnishment Team</p>
+          <p class="pe">Sep 2022 – Aug 2024 · 2 yrs</p>
+        </div>
+        <div>
+          <p class="sum">Garnishment and collection processing, automation of repetitive work and internal system improvements.</p>
+          <ul class="hl">
+            <li><b>−50%</b><span>Analyzed the case for ACS (automated notification calls) and ran QA. Direct calls per staff member cut by more than half.</span></li>
+            <li><b>−90%</b><span>Automated court filing of debtor statement orders. Redesigned it to run on an RPA robot at set times.</span></li>
+            <li><b>3 h/day</b><span>Moved urgent e-garnishment releases on a separated network 100% to RPA.</span></li>
+          </ul>
+          <div class="peer"><b>98.4<small>/100</small></b><p>Peer review: in a blind review by about 20 teammates and collaborators, all but one gave full marks. Main comments: data analysis, efficiency, onboarding new hires.</p></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="projects" data-m="4" data-x="0" data-o=".45">
+  <div class="wrap">
+    <p class="eyebrow rv">Projects</p>
+    <h2 class="sp">12 at Coupang, 2 at KakaoBank.</h2>
+    <p class="half rv mute">Click a card for the situation, what I did and the result. Internal PRDs are not shown; only the problem, requirements and outcome. Contribution is my share of each project.</p>
+    <div class="filters rv" role="group" aria-label="Filter by company">
+      <button type="button" data-f="all" aria-pressed="true">All 14</button>
+      <button type="button" data-f="Coupang" aria-pressed="false">Coupang 12</button>
+      <button type="button" data-f="KakaoBank" aria-pressed="false">KakaoBank 2</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section id="side" data-m="4" data-x="0" data-o=".55">
+  <div class="wrap">
+    <p class="eyebrow rv">Personal projects</p>
+    <h2 class="sp">Things I built after work with Claude Code.</h2>
+    <div class="side">
+      <article class="feat rv">
+        <span class="badge"><i></i>Live</span>
+        <h3>SimSim World</h3>
+        <p>A site with personality quizzes to share with friends and two-player brain games. I wrote the plan, trend research and design doc first, and designed the content and game rules myself. Built solo with Claude Code.</p>
+        <div class="mini">
+          <div><b data-n="6">6</b><span>Personality quizzes</span></div>
+          <div><b data-n="4">4</b><span>2-player brain games</span></div>
+          <div><b data-n="4">4</b><span>Languages (KO·EN·JA·ZH)</span></div>
+          <div><b data-n="63">63</b><span>Automated tests passing</span></div>
+        </div>
+        <p class="mute" style="font-size:15px">Set target metrics first: 1,000 daily visits per quiz, 10% share rate among people who see a result. 3 AI difficulty levels, online matches with friends via invite code, server-side judging (Supabase).</p>
+        <div class="chips"><span>Astro</span><span>TypeScript</span><span>Supabase</span><span>Claude Code</span><span>296 pages</span></div>
+        <div><a class="btn pri mag" href="https://simsimworld.github.io/" target="_blank" rel="noopener">Open simsimworld.github.io ↗</a></div>
+      </article>
+      <div class="stack2">
+        <article class="spc rv" style="--d:.1s"><h3>Crypto auto-trading (Bitget)</h3><p>Automates trades via the Bitget API, sends Slack alerts on fills, and compiles returns in a Google Sheet report.</p><div class="chips"><span>Python</span><span>Bitget API</span><span>Google Sheets API</span><span>Slack API</span></div></article>
+        <article class="spc rv" style="--d:.15s"><h3>Toss Securities auto-trading</h3><p>A program that automates stock trading. In development with Claude Code; strategy and results will be added when done.</p><div class="chips"><span>Python</span><span>In development</span></div></article>
+        <article class="spc rv" style="--d:.2s"><h3>Life automation (Pickle)</h3><p>Repeated tasks handed to Pickle, an AI agent service, run at set times.</p>
+          <div class="sched"><div><b>Daily 08:30</b><span>Economy, IT and CX news summary</span></div><div><b>Every 30 min</b><span>Online store electronics price monitoring</span></div><div><b>Sun 21:00 weekly</b><span>Naver and Daum mail ad cleanup</span></div><div><b>Daily 22:00</b><span>Report on all automation runs</span></div></div>
+        </article>
+      </div>
+    </div>
+    <div class="side-b">
+      <article class="spc rv" style="--d:.05s"><h3>Harness engineering · AI work environment audit</h3><p>A personal project to apply to all my work with Claude. I built a skill (/harness-audit) that reads the work environment and scores it, plus a rubric.</p>
+        <div class="cols2"><div><h4>How it analyzes</h4><ul class="li">
+          <li>A Python collector scans the project and user settings read-only and outputs JSON. Only the names of secrets are printed</li>
+          <li>CLAUDE.md line count, days since last edit, whether run commands and forbid rules are present</li>
+          <li>Number of allow/deny rules in settings, hook events, whether .gitignore covers .env</li>
+          <li>Collects skill and agent names and descriptions; flags overlapping pairs and MCP servers with broken auth</li>
+          <li>Test/build scripts, checklists, CI, changelog, and whether feedback records the reason</li></ul></div>
+        <div><h4>Scoring rules</h4><ul class="li">
+          <li>6 areas, 0–5 each, 30 total. Each step requires specific evidence; no evidence, no points. When in doubt, score lower</li>
+          <li>Grades S 26+ · A 20–25 · B 13–19 · C 7–12 · D 6 or below</li>
+          <li>Report: score per area, evidence (file paths), how to gain the next point, up to 5 improvements ranked by impact</li>
+          <li>First use: SimSim World dev environment 9 (C) → 19 (B). Also designed 5 role agents</li></ul></div></div>
+        <div class="tbl"><table class="rubric"><thead><tr><th>Area</th><th>Steps to a higher score (2 → 5)</th><th>SimSim World</th></tr></thead><tbody><tr><th>Instructions<small>CLAUDE.md, memory</small></th><td>Commands & folder layout → forbid rules with reasons → under 200 lines, updated within 30 days, no overlap with memory</td><td class="sc">1 → 4</td></tr><tr><th>Tools<small>MCP, connectors, plugins</small></th><td>Core tools work → no duplicate connections → unused ones disabled → purpose documented</td><td class="sc">2 → 2</td></tr><tr><th>Procedures<small>Skills, commands</small></th><td>Overlapping skill pairs → project-specific skills → when-to-use stated → top 3 repeated tasks made into skills</td><td class="sc">1 → 1</td></tr><tr><th>Guardrails<small>Permissions, hooks</small></th><td>Deny rules (.env, rm -rf, force push) → auto-check hooks → security check before installs → no exposed secrets</td><td class="sc">1 → 5</td></tr><tr><th>Evals<small>Tests, checklists</small></th><td>Build/test commands → checklist per task → hooks run checklists → before/after comparison logged</td><td class="sc">2 → 4</td></tr><tr><th>Feedback<small>Memory, changelog</small></th><td>Reason and how to apply recorded → changelog → repeated instructions promoted to rules or hooks → weekly retro</td><td class="sc">2 → 3</td></tr></tbody></table></div>
+        <div class="chips"><span>Claude Code</span><span>Python</span><span>Skills</span><span>Hooks</span><span>Subagents</span></div></article>
+      <article class="spc rv" style="--d:.08s"><h3>Two game prototypes</h3><p>Started to practice game design and balance testing myself. I fixed rules and monetization in documents first, separated combat into a seeded simulation, and tuned numbers with bots.</p>
+        <div class="cols2"><div><h4>Malang Dessert Defenders · mobile app launch target</h4><ul class="li">
+          <li>A merge defense game where you summon and merge dessert fairies (strawberry, lemon, mint, choco) to hold the line</li>
+          <li>Monetization rule: "sell speed, never the cap". Ranking rewards can't be bought; drop rates disclosed</li>
+          <li>Soft-launch targets: D1/D7/D30 40/12/4%, payer conversion 3–5%</li>
+          <li>After a 2D prototype, a 3D look test (Three.js) is in progress</li></ul>
+          <div class="gshots phone"><figure><img src="../img/games/dessert-2d.jpg" alt="2D prototype" loading="lazy"><figcaption>2D prototype</figcaption></figure><figure><img src="../img/games/dessert-3d-title.jpg" alt="3D title" loading="lazy"><figcaption>3D title</figcaption></figure><figure><img src="../img/games/dessert-3d-battle.jpg" alt="3D combat" loading="lazy"><figcaption>3D combat</figcaption></figure></div></div>
+        <div><h4>FULCRUM · Steam launch target</h4><ul class="li">
+          <li>An action roguelite where you push enemies off a tilting board and survive 10 minutes</li>
+          <li>4 level-up card types (weapon, gear, board rule, curse) change the board's weight, friction and tilt</li>
+          <li>Bot runs across seeds and movement patterns tally survival time, knock-offs and causes of death</li>
+          <li>Pass bar: 6 of 8 testers start a 3rd run on their own, median session 25+ minutes</li></ul>
+          <div class="gshots wide2"><figure><img src="../img/games/fulcrum-title.jpg" alt="Title" loading="lazy"><figcaption>Title</figcaption></figure><figure><img src="../img/games/fulcrum-card.jpg" alt="Level-up card pick" loading="lazy"><figcaption>Level-up card pick</figcaption></figure><figure><img src="../img/games/fulcrum-play.jpg" alt="Combat at 45% tilt" loading="lazy"><figcaption>Combat at 45% tilt</figcaption></figure><figure><img src="../img/games/fulcrum-report.jpg" alt="End-of-run report" loading="lazy"><figcaption>End-of-run report</figcaption></figure></div></div></div>
+        <div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Claude Code</span><span>In development</span></div></article>
+    </div>
+  </div>
+</section>
+
+<section id="skills" data-m="5" data-x="0" data-o=".55">
+  <div class="wrap">
+    <p class="eyebrow rv">Skills</p>
+    <h2 class="sp">I mostly work in SQL and Python.</h2>
+    <div class="skills">
+      <div id="sphere" class="rv" aria-label="Skill keyword sphere. Drag to rotate." role="img"></div>
+      <div class="sk">
+        <div class="rv"><h3>Data analysis</h3><p>SQL (DBeaver, Zeppelin, Oracle, query tuning), Genesys and iSmart data extraction, Python (Pandas, NumPy, Seaborn), Excel VBA, Power BI</p></div>
+        <div class="rv" style="--d:.06s"><h3>Automation · build</h3><p>LLM automation prompt and process design; building with Claude Code, ChatGPT and Gemini; RPA; Python API integration</p></div>
+        <div class="rv" style="--d:.12s"><h3>Operations planning</h3><p>CX policy and SOPs, QA, transfer rules, requirements, KM and manuals, SLA and metric design, Figma and Lucidchart flowcharts</p></div>
+        <div class="rv" style="--d:.18s"><h3>Financial domain</h3><p>Card, payment and loan operations; Financial Fraud Refund Act; Civil Execution Act (garnishment and collection); AFPK</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="certs" data-m="5" data-x="-2.8" data-o=".7">
+  <div class="wrap">
+    <p class="eyebrow rv">Certifications · Education</p>
+    <h2 class="sp">SQLD, ADsP, AFPK.</h2>
+    <div class="certs">
+      <ul class="cl rv">
+        <li><strong>Advanced Data Analytics Semi-Professional (ADsP)<small>Korea Data Agency</small></strong><span>2024.06</span></li>
+        <li><strong>SQL Developer (SQLD)<small>Korea Data Agency</small></strong><span>2024.06</span></li>
+        <li><strong>AFPK<small>FPSB Korea</small></strong><span>2021.09</span></li>
+        <li><strong>Computer Specialist in Spreadsheet & Database, Level 1<small>Korea Chamber of Commerce and Industry</small></strong><span>2020.09</span></li>
+        <li><strong>Korean History Proficiency Test, Level 1<small>National Institute of Korean History</small></strong><span>2019.02</span></li>
+      </ul>
+      <ul class="cl rv" style="--d:.1s">
+        <li><strong>B.A., School of Economics and Finance, Yeungnam University<small>Education</small></strong><span>2016.03 – 2023.02</span></li>
+        <li><strong>KB Kookmin Bank Digital Supporters<small>Helped branch customers use and sign up for digital services</small></strong><span>Activities</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="contact" data-m="5" data-x="0" data-o="1">
+  <div class="wrap">
+    <h2 class="big rv"><span>If you have a role in mind,</span><span class="f">send me an email.</span></h2>
+    <p class="rv mute" style="font-size:18px;max-width:34em;margin:0 auto">For hiring or collaboration, write to the address below and I will reply.</p>
+    <div class="mail rv">
+      <code id="em">taetae3890@daum.net</code>
+      <button class="btn pri mag" type="button" id="copy">Copy email</button>
+      <a class="btn mag" href="mailto:taetae3890@daum.net">Send email</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>© 2026 Kwak Taehyun · CX PM</span><span>taetae3890@daum.net</span></div></footer>
+
+<dialog id="dlg" aria-labelledby="dt">
+  <div class="dh"><span class="meta" id="dm"></span><button class="ib" type="button" id="pv" aria-label="Previous project">←</button><button class="ib" type="button" id="nx" aria-label="Next project">→</button><button class="ib" type="button" id="cx" aria-label="Close">✕</button></div>
+  <div class="db" id="dbody"></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+document.documentElement.classList.add('js');
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINE=matchMedia('(hover:hover) and (pointer:fine)').matches;
+
+/* ---------- data ---------- */
+const KPI=[
+ {v:99.85,d:2,s:'%',l:'CR (Contact Resolution)',x:'Q3 2026, up from a 98.0% average in 2025'},
+ {v:0,d:2,s:'%',l:'PI Audit',x:'Missed personal-data masking. 2025 average 0.13%'},
+ {v:-50,d:0,s:'%',l:'Query and review time',x:'Web-log query 2 min → 1 min, DRCI and CR review automation'},
+ {v:5,d:0,s:'+',l:'customer-impacting issues caught early',x:'Found with the VOC Monitoring Framework and fixed'},
+ {v:101,d:0,s:'',l:'CX knowledge articles published or updated',x:'Q1–Q3 2026, vendor knowledge checks monitored'},
+ {v:98.4,d:1,s:'/100',l:'Peer review',x:'Blind review by about 20 people; all but one gave full marks'}
+];
+const P=[
+ {co:'Coupang',y:'2026',t:'Planned and managed 16 Pay CX improvement projects',k:'8',kl:'done, first release out',per:'2026 · board as of Oct 6',role:'Found items, wrote PRDs, managed progress',team:'Engineering, PO, Legal, Security, Operations',tool:'Wiki project board, PRDs, SOPs, legal and access reviews',
+  st:[['16','improvement items registered and managed'],['8','done, first release out'],['7','items going into development (Dev)'],['6','in progress (plus 1 in QA)']],
+  sit:'Put 16 improvement items from VOC and data analysis on a wiki project board and managed each from documentation to release.',
+  did:['Tagged each item by type (Dev, SOP, Legal, RC analysis, Access) and status on the board; wrote PRDs (wiki) for dev items with problem, requirements and acceptance criteria','For service errors (Coupang Cash, WOW Card, KYC, Coupang Eats and others), ran root-cause analysis, set priorities with engineering and the PO, and checked the effect in VOC after release','Ran non-dev items such as legal reviews, partner access rights and vendor pricing on the same board with Legal, Security and Finance'],
+  res:'Of 16 items, 8 done with a first release out; 7 in progress as development items.',
+  note:['What came next','Now linking this way of managing items to a KPI driver tree and a VOC early-warning system.'],
+  tasks:[['Dev','Self-withdrawal for cash-equivalent Coupang Cash','In progress'],['Dev','Show product details in Coupang Cash clawback history','Phase 1 done'],['Legal review','Expiry alerts for re-credited cash from returns','In progress'],['Dev','Speaker separation for call recordings','QA'],['SOP','Revised call-transfer guide for the customer center','Done'],['RC analysis','Fix for real-name re-verification not syncing after a name change','In progress'],['Ops','Workaround for email verification sync errors','Done'],['Cost','Switch vendor fees to per-call pricing','In progress'],['Compliance','Copilot access for outsourcing partners','Done'],['Query tuning','Faster WOW Card web-log session query','Done'],['Dev','Fix for foreign-user PC KYC error, released','Partly done'],['Access','Review of new card BIN lookup permission','Waiting'],['Back office','Back-office improvements for physical gift cards','In progress'],['Dev','Fix for wrongly shown pending WOW Card cash','In progress'],['Dev','Fix for insufficient CoupayMoney balance error in Coupang Eats','Done'],['Dev','Root cause and fix for false WOW Card first-payment alerts','Done']]},
+ {co:'Coupang',y:'2026',t:'Built a VOC Monitoring Framework to catch customer-impacting issues early',k:'5+',kl:'issues caught early',per:'Jul – Sep 2026 · 3 months',role:'Design and build (Python), issue analysis',team:'Engineering, PO, Operations',tool:'Python, iSmart contact history, config Excel',
+  st:[['5+','customer-impacting issues caught early'],['within 1 week','Fix for foreign-user PC KYC error, released'],['0','agent-caused DRCI (Q3)'],['0.2~0.35%','mis-transfer rate (2025 avg. 0.57%)']],
+  sit:'New services and policy changes kept coming, but contact history was free text, so the count and impact of each issue could not be measured accurately. Monitoring relied on iSmart keyword searches and a separate Python script per issue, so every new issue meant rebuilding the analysis setup.',
+  did:['Designed and built a Python VOC Monitoring Framework that turns contact history into metrics','Moved conditions into a config Excel file, so a new issue is monitored by registering a condition, with no code change','For each anomaly, reproduced the issue, ran root-cause analysis and agreed scope and priority with engineering, the PO and operations','Verified fixes through VOC trends after release; used the output for agent feedback and VOC trend analysis'],
+  res:'Caught 5+ customer-impacting issues early. Foreign-user PC web KYC failure fixed and released within 1 week; false WOW Card first-payment alerts fixed within 4 days; KR VISA overseas card deletion error fixed within 11 days. Also supported root-cause analysis and fixes for a physical gift card activation error and a CoupayMoney balance error on Coupang Eats iOS.',
+  note:['Next step','Extending it to all major services and adding alert thresholds and a monitoring dashboard that links KPIs and VOC, to make it an early-warning system.']},
+ {co:'Coupang',y:'2026',t:'Set up and launched the CX SOP for physical gift cards (convenience stores, on-Coupang)',k:'99.84%',kl:'Q2 avg. CR',per:'Jan – Jun 2026 · 6 months',role:'CX SOP and operating rules',team:'Legal, back office, related teams',tool:'CX SOP, access rules, FAQ',
+  st:[['99.84%','Q2 avg. CR, target 97.5%'],['0.0%','agent-caused DRCI (Q2)'],['98.5~99.6%','Q1 CR']],
+  sit:'Ahead of the physical gift card launch, the CX SOP, back-office handling rules, access structure and legal risk criteria were not in place. Early policy confusion could have driven up Coupay DRCI (repeat contacts) and complaints at the same time.',
+  did:['Wrote the CX SOP for convenience-store and on-Coupang gift cards before launch','Turned back-office handling and access rules into something the team could run','Reviewed legal risk with Legal in advance and built it into the SOP','Monitored VOC after launch and handled early issues such as activation errors'],
+  res:'The new service opened without major confusion. Q1 CR 98.5–99.6%; Q2 average 99.84%, above target; agent-caused DRCI 0.0%.',
+  note:['Next step','Now reviewing legal risk case by case across all existing Coupang Pay CX SOPs, and making "policy and FAQ before launch" the standard for new services.']},
+ {co:'Coupang',y:'2026',t:'Web-log query tuning and DRCI/CR review automation',k:'−50%',kl:'Query and review time',per:'Apr – Sep 2026 · 6 months',role:'SQL tuning, Python build',team:'Engineering, customer center',tool:'SQL, Python',
+  st:[['−50%','web-log analysis query (2 min → 1 min)'],['2 → 1','query runs'],['−50%','DRCI/CR review lead time'],['+21%','FEM inflow vs. previous quarter (peak)']],
+  sit:'WOW Card web-log analysis scanned so much data that it ran long and had to run twice. Repeat-contact review was manual, and FEM ticket lookups depended on engineering.',
+  did:['Split 24 hours of logs into six windows processed in parallel and merged with UNION ALL','Built a Python extraction script for DRCI/CR review and moved review to the customer center','Got direct FEM ticket lookup access, set up SQL lookups and cut reliance on engineering'],
+  res:'Web-log queries 2 runs → 1, 2 min → 1 min. Review lead time −50% with better accuracy. Q3 FEM inflow rose up to 21% over the previous quarter, yet 1,706–1,897 tickets a month were handled with no backlog.',
+  note:['Next step','Building a FEM type taxonomy and a process that turns root causes of recurring issues into engineering and operations improvement items.']},
+ {co:'Coupang',y:'2026',t:'Coupang Pay CX operations governance: knowledge, privacy and account security',k:'0.00%',kl:'PI Audit',per:'2026.01 – 2026.09',role:'Knowledge, security and KPI management',team:'Security, vendor, related teams',tool:'101 knowledge articles, security processes, WBR',
+  st:[['101','knowledge articles published or updated (Q1–Q3)'],['0.00%','PI Audit (2025 avg. 0.13%)'],['99.85%','CR (2025 avg. 98.0%)'],['0','security violations at the vendor']],
+  sit:'In a Coupang Pay CX organization with frequent policy changes and new services, knowledge that lagged behind policy led to wrong answers and ticket re-transfers, and vendor control of personal data and account access was mostly reactive.',
+  did:['Published or updated 101 knowledge articles (23 in Q1, 48 in Q2, 30 in Q3); monitored how well vendor agents knew them','Detailed monitoring of PII inquiry types; stricter evidence for account creation; DocuSign records for account deletion and laptop issue and return; rebuilt the vendor offboarding process','Defined and supported CX requirements for the Coupang / Coupang Pay account separation security project','Reviewed privacy and security risks of Copilot use by outsourcing partners and secured approval from Security','Tracked CSAT, DRCI, CR, SLA, TP99 and other metrics in the WBR SharePoint; handled 105 manual cash credits through a combined WOW Card sheet'],
+  res:'PI Audit 0.13% (2025) → 0.00% (Q2–Q3). Mis-transfer rate 0.57% → 0.2–0.35%, 30–60% below the 0.50% target. CR 98.0% → 99.85%. Zero vendor security violations; zero major account or asset incidents in Q3.',
+  note:['Next step','Preparing the 2027 switch of vendor fees from per-headcount to per-call pricing. Simulation and a first round with related teams are done; now analyzing operating rules and KPI impact.']},
+ {co:'Coupang',y:'2025.4Q',t:'Personal-data leak response and vendor security authentication',k:'90%+',kl:'service level restored within 2 weeks',per:'Oct – Dec 2025 · Q4',role:'IVR and guidance design, security authentication',team:'Privacy protection center, engineering, vendor',tool:'IVR, Okta, VOC monitoring',
+  st:[['90%+','service level restored within 2 weeks (low of 40–50%)'],['12 days','of continuous weekend and night coverage'],['7.3 → 6.3%','DRCI (December)'],['99.59%','Q4 CR (up from 99.24%)']],
+  sit:'After Coupang\'s personal-data leak, Coupang Pay calls surged and the answer rate fell to 40–50%. Privacy and general inquiries shared one IVR path, blocking connections, and related errors such as payment method deletion came in too. Vendor agents\' access to the Coupay portal had no single VDI authentication standard.',
+  did:['IVR redesign: privacy inquiries transferred straight to the privacy protection center; high-frequency inquiries answered by SMS without an agent or right after connecting. Tuned in real time','For 12 days straight, day and night through weekends, turned inquiry guidance into Coupang Pay knowledge articles and notices, and watched unusual VOC','Fixed the payment-method deletion issue with engineering right away and released customer guidance','Applied Okta Auth to the vendor\'s VDI with role mapping and least privilege; standardized message templates; ran a metric-monitoring routine'],
+  res:'Service level back to 90%+ within 2 weeks; waiting and abandonment fell. DRCI 7.3% → 6.3% (December); CR 99.24% → 99.59% (Q4). Fixing the deletion error and consistent guidance lowered repeat contacts and dispute risk.',
+  note:['What came next','From 2026 Q1, monitored PII inquiry types in detail and made masking review of contact history a routine, bringing PI Audit down to 0.00%.']},
+ {co:'Coupang',y:'2025',t:'Automated operating reports and improved contact quality',k:'90→30 min',kl:'to write the WBR report',per:'2025 · Full year',role:'Automation build, quality management, requirements',team:'Engineering, partners, customer center',tool:'Python, scheduling, keyword labeling',
+  st:[['90 → 30 min','to write the WBR report (about 48 hours saved a year)'],['70%+','shorter contact-history analysis lead time'],['0.13 → 0.01%','masking-miss detection rate'],['−39%','Partner ticket mis-transfers (41 → 25)']],
+  sit:'The WBR took 90 minutes each time to download, process and write, and about 30 masking misses a month were found in contact history. Back-office lookup and download features were missing, so simple inquiries went to engineering.',
+  did:['WBR: scheduled downloads plus Python processing cut writing time from 90 to 30 minutes (−66.7%)','Keyword labeling of contact history cut issue-analysis lead time by over 70%','Ran a process and tracking file to detect and fix privacy-masking misses','Added manager review, monitoring and feedback to reduce partner ticket mis-transfers','Wrote PRDs (wiki) for CoupayMoney history download and promotion lookup in the portal, so agents handle those inquiries directly instead of passing them to engineering','Applied a common template to 100% of knowledge articles, set tagging quality rules (required and recommended tags), and closed 42 issues via the BTS dashboard'],
+  res:'WBR writing time cut by about 48 hours a year. Masking-miss rate 0.13% → 0.01% (30 → 5 a month). Partner mis-transfers 41 → 25. After the portal PRDs shipped, transfers for those inquiries dropped to 0. Contributed to AHT 295.8 s → 267.0 s (−9.7%) and calls per agent per day 44.6 → 48.4. About 1 hour a day saved through automation.',
+  note:['Next step','Preparing to fully automate the WBR from data collection to report generation. Contact history analysis expanded into the VOC Monitoring Framework in Q3 2026.']},
+ {co:'Coupang',y:'2025',t:'Set up a process for missing WOW Card promotion rewards',k:'−75%',kl:'Inquiry handling time',per:'8+ months from Jan 2025',role:'Contribution 90%',team:'Fintech PM/PO, WOW Card engineering',tool:'SQL (web logs), back-office planning',
+  st:[['−30%','Missing-reward VOC'],['−75%','Inquiry handling time (2 days → 0.5 days)'],['−15%','Manual crediting cost'],['421','Rewards credited after detailed web-log analysis (663 customers analyzed)']],
+  sit:'Several teams ran sign-up promotions separately. Inquiries asking "why wasn\'t my reward credited?" surged, and agents had no criteria to answer them. Each promotion used different channels and wording, with no rule for who was eligible and no customer response procedure.',
+  did:['Opened a Slack escalation channel for Dev, PO and CX; defined response steps and ownership per VOC type','Wrote SQL that cross-checks front-end, server and DB web logs and auto-labels banner type, entry and issue time; determined eligibility per customer','Set crediting and exclusion rules, including exception payouts for failures during bank maintenance, as a CX SOP; documented cases per promotion','Specified a back-office screen where Operations can view each promotion\'s details on one page, and requested development','Proposed a flow that lets customers track their status from entry to crediting; development in progress'],
+  res:'Analyzed web logs for 663 customers and credited reward cash to 421, notified by outbound call and SMS. Missing-reward VOC down 30%, handling time 2 days → 0.5 days on average, manual crediting cost down 15%. Fixed 2 crediting-condition errors and standardized agent scripts.',
+  note:['What I learned','My first project working directly with large logs in SQL. Each team understood the crediting rules differently; once I wrote the criteria document first, cross-team check requests dropped.']},
+ {co:'Coupang',y:'2025',t:'Coupang Pay FEM ticket process improvement',k:'+8%p',kl:'SLA compliance',per:'2025.01 – 2025.03 · 3 months',role:'Contribution 100% · solo',team:'Dev, Payments, partners',tool:'VOC data, ticket taxonomy',
+  st:[['−25%','Avg. handling time'],['+8%p','SLA compliance'],['−30%','Recurring issues'],['−20%','Unnecessary transfers']],
+  sit:'Tickets piled up at FEM, the tier-2 stage that takes payment and account issues tier 1 could not resolve. As FEM transfers grew, delays and SLA drops followed, and the same issue types kept coming back.',
+  did:['Set handling procedures and priority rules per ticket type','Analyzed VOC for complaint and request patterns and built a recurring-issue list','Fixed root causes of recurring issues with Payments, Dev and partners'],
+  res:'Average handling time down 25%, SLA compliance up 8 pp. Three service policy changes made based on VOC analysis.',
+  note:['What I learned','Transfer reasons were classified inconsistently at first, so cleaning the data took a long time. Since then I set scope and classification rules before analysis.']},
+ {co:'Coupang',y:'2025',t:'Automating repeat partner (FC) inquiries in Comsus',k:'80%',kl:'Repetitive work automated',per:'2025.04 – 2025.08 · 5 months',role:'Contribution 30%',team:'EMA Operation',tool:'Python, SQL, Power BI',
+  st:[['80%','Repetitive work automated'],['4 h/day','Time saved'],['+40%','Processing speed'],['< 2%','Error rate']],
+  sit:'Staff handled simple, repeated inquiries from the partner-only system one by one by hand, which tied up people and slowed responses.',
+  did:['Analyzed Comsus inquiry scenarios and selected automation targets','Automated handling with Python and SQL; built status reports in Power BI','Validated in a test environment, then expanded scope in stages'],
+  res:'Automated 80% of repetitive work, saving 4 hours a day. FC response quality and SLA compliance also improved.',
+  note:['What I learned','The first rollout missed exception handling and needed rework. Now I list exception cases before designing any automation.']},
+ {co:'Coupang',y:'2025',t:'Web fax for Financial Fraud Refund Act requests',k:'100%',kl:'Legal deadline compliance',per:'2025.04 – 2025.08 · 5 months',role:'Contribution 50%',team:'CoupangPay ITS, PFDR team',tool:'Regulation: Financial Fraud Refund Act',
+  st:[['−40%','Document processing time'],['100%','Legal deadline compliance'],['5 → 0 /mo','Bank complaints'],['0%','Request re-sends']],
+  sit:'Fraud-related documents with legal reply deadlines arrived separately by fax and email, and there was no standard way to confirm deadlines were met.',
+  did:['Unified inbound and outbound channels with web fax','Defined the review procedure for information requests, owners and reply templates','Built monitoring and reporting for legal deadline compliance','When form errors caused re-sends and bank complaints (5 a month), added a Form No. 8 check and raised confirmation calls after sending from 1 to 3'],
+  res:'Processing time down 40%, legal deadline compliance 100%. Request re-sends 0%, bank complaints 5 → 0 a month.'},
+ {co:'Coupang',y:'2025',t:'Seller Loans (CFN) customer center launch',k:'New',kl:'contact center',per:'2025.01 – 2025.07 · 7 months',role:'Contribution 30%',team:'Fintech Operation Management, CRM vendor',tool:'Manuals, KM, transfer rules, SLA, reporting',
+  st:[['Built from scratch','Seller loan contact center'],['30%','Contribution']],
+  sit:'Built contact-center operating standards for the launch of a loan product for sellers. The center had to open on the launch date with no loan manual, reporting standards or response process.',
+  did:['Wrote agent manuals and KM from service policy and system guides','Designed transfer rules, SLA standards and incident scenarios','Designed reporting metrics: volume by inquiry type, SLA, repeat rate'],
+  res:'Set up monitoring across the whole loan application flow so issues were shared and fixed right away; the escalation structure stabilized early operations.',
+  note:['What I learned','Policies changed often right after launch, so the manual was revised many times. I learned to update and redistribute training material quickly.']},
+ {co:'KakaoBank',y:'2024',t:'ACS (Auto Calling System) automated notification calls',k:'−50%+',kl:'Direct calls per staff member',per:'2024.01 – 2024.07',role:'Planning, data analysis, QA · contribution 60%',team:'Platform Planning, Dev',tool:'Outbound repeat-contact analysis, ARS',
+  st:[['−50%+','Direct calls per staff member'],['2~3%','Error rate after stabilization']],
+  sit:'Replaced simple notification calls made by staff with automated ARS calls. Staff made those calls themselves, which hurt efficiency, and more of them turned into complaints.',
+  did:['Analyzed 3 months of outbound repeat-contact rates to make the case and expected impact','Commissioned the ARS vendor to record prompts; wrote the user manual','Fixed errors over the first 1–2 months by refining handling per call result code'],
+  res:'Direct calls per staff member down by more than half, freeing time for other work.',
+  note:['What I learned','Seeing users make mistakes on an unfamiliar system taught me to test more and document each case before rollout.']},
+ {co:'KakaoBank',y:'2023',t:'Two RPA automations for garnishment work',k:'−90%+',kl:'Statement order processing time',per:'2023.01 – 2023.11',role:'Contribution 40% / 70%',team:'RPA team, Platform Planning, dev vendor',tool:'RPA, document generator',
+  st:[['−90%+','Statement order processing time'],['100%','Urgent releases moved to RPA'],['3 h/day','Repetitive work removed']],
+  sit:'Moved daily court filings and electronic garnishment releases, done on a separated network, to RPA.',
+  did:['Debtor statement orders: introduced a drafting and PDF generation tool for work previously written by hand, hundreds at a time','The tool locked the PC for 2 hours while running, so I redesigned it to run on an RPA robot at set times','Only a few exceptions stayed manual; processing time cut by more than 90% (2023.01–06)','Urgent e-garnishment releases: work that had to be done at a set time every day, with risk if delayed, now runs on RPA at set times; about 3 hours of daily work fully moved (2023.09–11)'],
+  res:'Debtor statement order processing time cut by more than 90%; urgent e-garnishment releases moved 100% to RPA, removing 3 hours of daily repetitive work.',
+  note:['What I learned','Each fix exposed the next problem, such as the PC lock, so it took longer. It was good practice in breaking work down into system units.']}
+];
+const SKILLS=['SQL','Python','Pandas','Query tuning','Genesys','iSmart','Power BI','Excel VBA','LLM automation','Claude Code','ChatGPT','Gemini','RPA','API integration','PRD','CX SOP','QA','VOC analysis','Root Cause','SLA design','KM & manuals','Transfer rules','IVR design','Okta','Figma','Lucidchart','Financial Fraud Refund Act','Civil Execution Act','AFPK','SQLD','ADsP','Supabase'];
+const MQ=['VOC','SQL','LLM','PRD','Root Cause','RPA','Python','CX SOP','Early Warning','QA','KPI'];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- render ---------- */
+$('#mq').innerHTML=[...MQ,...MQ].map(w=>`<span>${esc(w)}</span><span>✦</span>`).join('');
+$('#kpis').innerHTML=KPI.map((k,i)=>`<div class="kpi rv" style="--d:${i*.07}s"><div class="v"><span class="cnt" data-to="${k.v}" data-dec="${k.d}">${k.v.toFixed(k.d)}</span><small>${esc(k.s)}</small></div><p class="l">${esc(k.l)}</p><p class="d">${esc(k.x)}</p></div>`).join('');
+$('#grid').innerHTML=P.map((p,i)=>`<button type="button" class="pc rv" data-i="${i}" data-co="${esc(p.co)}" style="--d:${(i%3)*.07}s"><span class="top"><span class="no">${String(i+1).padStart(2,'0')}</span><span>${esc(p.co)} · ${esc(p.y)}</span></span><h3>${esc(p.t)}</h3><span class="k">${esc(p.k)}</span><span class="kl">${esc(p.kl)}</span><span class="go" aria-hidden="true">→</span></button>`).join('');
+
+/* split headings */
+$$('h2.sp').forEach(h=>{let n=0;h.innerHTML=h.textContent.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span class="c" style="--i:${n++}">${esc(c)}</span>`).join('')}</span>`).join(' ')});
+
+/* ---------- reveal + counters ---------- */
+const countUp=el=>{const to=+el.dataset.to,dec=+el.dataset.dec;if(RM){el.textContent=to.toFixed(dec);return}const t0=performance.now(),D=1800;const from=to<0?0:(to===0?3.7:0);const tick=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,4);const v=from+(to-from)*e;el.textContent=(to<0&&v<=0?'−'+Math.abs(v).toFixed(dec):v.toFixed(dec));if(k<1)requestAnimationFrame(tick);else el.textContent=(to<0?'−'+Math.abs(to).toFixed(dec):to.toFixed(dec))};requestAnimationFrame(tick)};
+$$('.cnt').forEach(c=>{const to=+c.dataset.to;if(to<0)c.textContent='−'+Math.abs(to).toFixed(+c.dataset.dec)});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');$$('.cnt',e.target).forEach(countUp);io.unobserve(e.target)}),{threshold:.15,rootMargin:'0px 0px -8% 0px'});
+$$('.rv,h2.sp').forEach(el=>io.observe(el));
+
+/* ---------- nav + progress ---------- */
+const hd=$('#hd'),prog=$('#prog'),links=$$('nav a');
+const navIds=links.map(a=>a.getAttribute('href').slice(1));
+const onScroll=()=>{const y=scrollY,max=document.documentElement.scrollHeight-innerHeight;prog.style.transform=`scaleX(${max>0?y/max:0})`;hd.classList.toggle('on',y>40);let cur='';for(const id of navIds){const s=document.getElementById(id);if(s&&s.offsetTop-innerHeight*.4<=y)cur=id}links.forEach(a=>a.classList.toggle('cur',a.getAttribute('href')==='#'+cur))};
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* ---------- filters ---------- */
+$$('.filters button').forEach(b=>b.addEventListener('click',()=>{$$('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));const f=b.dataset.f;$$('.pc').forEach(c=>c.classList.toggle('hide',f!=='all'&&c.dataset.co!==f))}));
+
+/* ---------- card tilt ---------- */
+if(FINE&&!RM)$$('.pc').forEach(c=>{c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty('--ry',(x-.5)*14+'deg');c.style.setProperty('--rx',(.5-y)*14+'deg');c.style.setProperty('--gx',x*100+'%');c.style.setProperty('--gy',y*100+'%')});c.addEventListener('pointerleave',()=>{c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg')})});
+
+/* ---------- dialog ---------- */
+const dlg=$('#dlg');let cur=0;
+const vis=()=>$$('.pc:not(.hide)').map(c=>+c.dataset.i);
+function openP(i){cur=i;const p=P[i];
+ $('#dm').textContent=`${String(i+1).padStart(2,'0')} · ${p.co} · ${p.y}`;
+ $('#dbody').innerHTML=`<h3 id="dt">${esc(p.t)}</h3><p class="lead">${esc(p.sit)}</p>
+ <dl class="facts"><div><dt>Period</dt><dd>${esc(p.per)}</dd></div><div><dt>Role</dt><dd>${esc(p.role)}</dd></div><div><dt>Worked with</dt><dd>${esc(p.team)}</dd></div></dl>
+ <div class="st">${p.st.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('')}</div>
+ <div class="blk"><h4>What I did</h4><ul>${p.did.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>
+ ${p.tasks?`<div class="blk"><h4>Task board</h4><div class="tasks">${p.tasks.map(t=>`<div><em>${esc(t[0])}</em><span>${esc(t[1])}</span><span class="${/done/i.test(t[2])?'ok':'mute'}">${esc(t[2])}</span></div>`).join('')}</div></div>`:''}
+ <div class="blk res"><h4>Result</h4><p>${esc(p.res)}</p></div>
+ <div class="blk"><h4>Tools & outputs</h4><p class="mute">${esc(p.tool)}</p></div>
+ ${p.note?`<div class="note"><b>${esc(p.note[0])}</b>${esc(p.note[1])}</div>`:''}`;
+ $('#dbody').scrollTop=0;
+ if(!dlg.open){dlg.showModal()}
+ window.dispatchEvent(new CustomEvent('burst'));
+}
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.pc');if(c)openP(+c.dataset.i)});
+const step=d=>{const v=vis();const k=v.indexOf(cur);openP(v[(k+d+v.length)%v.length])};
+$('#pv').addEventListener('click',()=>step(-1));$('#nx').addEventListener('click',()=>step(1));$('#cx').addEventListener('click',()=>dlg.close());
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+
+/* ---------- copy ---------- */
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('taetae3890@daum.net');toast('Email address copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#em'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Address selected. Copy it to use')}});
+
+/* ---------- skill sphere ---------- */
+{const box=$('#sphere');const els=SKILLS.map(t=>{const s=document.createElement('span');s.textContent=t;box.appendChild(s);return s});
+ const n=els.length,pts=els.map((_,i)=>{const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),th=i*2.399963;return[Math.cos(th)*r,y,Math.sin(th)*r]});
+ let ax=.2,ay=0,vx=.0015,vy=.004,drag=null,on=false;
+ new IntersectionObserver(es=>{on=es[0].isIntersecting}).observe(box);
+ box.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};box.setPointerCapture(e.pointerId)});
+ box.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;vy=dx*.0009;vx=-dy*.0009;drag={x:e.clientX,y:e.clientY}});
+ const up=()=>{drag=null};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+ const draw=()=>{const R=box.clientWidth*.46,cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay);
+  let best=-9,bi=0;
+  pts.forEach((p,i)=>{let x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy,y=p[1]*cx-z*sx;z=p[1]*sx+z*cx;const k=(z+1.6)/2.6;const el=els[i];
+   el.style.transform=`translate(-50%,-50%) translate3d(${(x*R).toFixed(1)}px,${(y*R).toFixed(1)}px,0) scale(${(.55+.6*k).toFixed(3)})`;el.style.opacity=(.18+.82*k).toFixed(2);el.style.zIndex=Math.round(k*100);if(z>best){best=z;bi=i}});
+  els.forEach((e,i)=>e.classList.toggle('hot',i===bi))};
+ const loop=()=>{if(on&&!RM){ay+=vy;ax+=vx;if(!drag){vy+=(.004-vy)*.02;vx+=(.0015-vx)*.02}draw()}requestAnimationFrame(loop)};
+ draw();loop();addEventListener('resize',draw);}
+
+/* ---------- cursor + magnetic ---------- */
+if(FINE&&!RM){const d=$('.cur-d'),r=$('.cur-r');let mx=-100,my=-100,rx=-100,ry=-100;
+ addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;d.style.transform=`translate(${mx}px,${my}px)`});
+ const lp=()=>{rx+=(mx-rx)*.18;ry+=(my-ry)*.18;r.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(lp)};lp();
+ document.addEventListener('pointerover',e=>{r.classList.toggle('big',!!e.target.closest('a,button,#sphere'))});
+ $$('.mag').forEach(b=>{b.addEventListener('pointermove',e=>{const q=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-q.left-q.width/2)*.25}px,${(e.clientY-q.top-q.height/2)*.35}px)`});b.addEventListener('pointerleave',()=>{b.style.transform=''})});
+}
+
+/* loader fallback */
+setTimeout(()=>$('#ld').classList.add('done'),6000);
+}
+</script>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const ld=document.getElementById('ld');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOB=matchMedia('(max-width: 760px)').matches||matchMedia('(pointer:coarse)').matches;
+const canvas=document.getElementById('gl');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})}catch(e){ld.classList.add('done');throw e}
+const DPR=Math.min(devicePixelRatio,MOB?1.5:1.75);
+renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.LinearSRGBColorSpace;renderer.setClearColor(new THREE.Color().setRGB(5/255,6/255,10/255,THREE.LinearSRGBColorSpace),1);
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);
+camera.position.set(0,0,MOB?13:10);
+
+/* ---- morph targets ---- */
+const N=MOB?16000:38000;
+const rnd=()=>Math.random(), g=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const T=[...Array(6)].map(()=>new Float32Array(N*3));
+const aR=new Float32Array(N);
+const blobs=[...Array(7)].map(()=>[(rnd()-.5)*6,(rnd()-.5)*4.5,(rnd()-.5)*3,.35+rnd()*.9]);
+const bars=[];for(let i=0;i<9;i++)for(let j=0;j<9;j++){const h=.6+((i+j)/16)*3.2+Math.sin(i*1.3+j*.7)*.45;bars.push([(i-4)*.52,(j-4)*.52,h])}
+for(let k=0;k<N;k++){
+ const o=k*3; aR[k]=rnd();
+ // 0 chaos: blobs + haze
+ if(rnd()<.72){const b=blobs[k%blobs.length];T[0].set([b[0]+g()*b[3],b[1]+g()*b[3],b[2]+g()*b[3]],o)}
+ else{const r=2.5+rnd()*5,th=rnd()*6.283,ph=Math.acos(2*rnd()-1);T[0].set([r*Math.sin(ph)*Math.cos(th)*1.3,r*Math.cos(ph)*.8,r*Math.sin(ph)*Math.sin(th)],o)}
+ // 1 sphere (fibonacci shell + core)
+ {const y=1-(k/(N-1))*2,r=Math.sqrt(1-y*y),th=k*2.399963,R=k%9===0?2.95+rnd()*.5:2.6+g()*.03;T[1].set([Math.cos(th)*r*R,y*R,Math.sin(th)*r*R],o)}
+ // 2 bar chart
+ {const b=bars[k%bars.length],w=.2,face=rnd();let x=b[0]+(rnd()-.5)*w*2,z=b[1]+(rnd()-.5)*w*2,y=-1.8+rnd()*b[2];
+  if(face<.25)x=b[0]+(rnd()<.5?-w:w);else if(face<.5)z=b[1]+(rnd()<.5?-w:w);else if(face<.62)y=-1.8+b[2];
+  T[2].set([x,y,z],o)}
+ // 3 double helix
+ {const t=rnd(),y=(t-.5)*8,a=t*Math.PI*5.5,s=k%2?Math.PI:0;
+  if(k%7===0){const m=Math.round(t*44)/44,yy=(m-.5)*8,aa=m*Math.PI*5.5,l=rnd()*2-1;T[3].set([Math.cos(aa)*1.4*l,yy,Math.sin(aa)*1.4*l],o)}
+  else T[3].set([Math.cos(a+s)*1.4+g()*.07,y+g()*.05,Math.sin(a+s)*1.4+g()*.07],o)}
+ // 4 torus knot (2,3)
+ {const t=rnd()*Math.PI*2,p=2,q=3,r=Math.cos(q*t)+2.2,cx=r*Math.cos(p*t),cy=r*Math.sin(p*t),cz=-Math.sin(q*t);
+  const tu=rnd()*Math.PI*2,rr=.32*Math.sqrt(rnd());T[4].set([cx*1.05+Math.cos(tu)*rr,cy*1.05+Math.sin(tu)*rr,cz*1.05+Math.cos(tu+1)*rr],o)}
+ // 5 galaxy
+ {const arm=k%3,d=Math.pow(rnd(),.6)*5,a=arm*2.094+d*1.15+g()*.18*(1+d*.15),h=g()*.12*(1.6-d/5);
+  const x=Math.cos(a)*d,z=Math.sin(a)*d,tilt=.42;T[5].set([x,h*Math.cos(tilt)-z*Math.sin(tilt),h*Math.sin(tilt)+z*Math.cos(tilt)],o)}
+}
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.BufferAttribute(T[0],3));
+for(let i=1;i<6;i++)geo.setAttribute('p'+i,new THREE.BufferAttribute(T[i],3));
+geo.setAttribute('aR',new THREE.BufferAttribute(aR,1));
+geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),50);
+
+const U={uTime:{value:0},uMorph:{value:0},uPx:{value:DPR*(MOB?2.4:2.1)},uMouse:{value:new THREE.Vector3(99,99,0)},uShock:{value:new THREE.Vector3()},uShockT:{value:1},uOpacity:{value:1},uHover:{value:0}};
+const mat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+vertexShader:`
+uniform float uTime,uMorph,uPx,uShockT,uOpacity,uHover;uniform vec3 uMouse,uShock;
+attribute vec3 p1,p2,p3,p4,p5;attribute float aR;varying vec3 vC;varying float vA;
+vec3 tg(float i){if(i<.5)return position;if(i<1.5)return p1;if(i<2.5)return p2;if(i<3.5)return p3;if(i<4.5)return p4;return p5;}
+void main(){
+ float m=clamp(uMorph,0.,5.);float f=floor(m);float fr=m-f;
+ float t=clamp(fr*1.6-aR*.6,0.,1.);t=t*t*(3.-2.*t);
+ vec3 p=mix(tg(f),tg(min(f+1.,5.)),t);
+ float chaos=(1.-smoothstep(0.,.9,m))*.55+sin(t*3.14159)*1.1;
+ float s=uTime*.55+aR*40.;
+ p+=vec3(sin(s+p.y*1.7),cos(s*.9+p.z*1.3),sin(s*1.1+p.x*1.5))*(.035+chaos*.3);
+ vec4 w=modelMatrix*vec4(p,1.);
+ vec3 d=w.xyz-uMouse;float dl=length(d)+1e-4;
+ float fo=exp(-dl*dl*.7)*(1.25+uHover);
+ w.xyz+=d/dl*fo;
+ vec3 sd=w.xyz-uShock;float sl=length(sd)+1e-4;
+ float ring=exp(-pow(sl-uShockT*10.,2.)*1.2)*(1.-uShockT);
+ w.xyz+=sd/sl*ring*1.8;
+ vec4 mv=viewMatrix*w;gl_Position=projectionMatrix*mv;
+ float sz=(.55+aR*1.3)*(aR>.985?2.8:1.);
+ float dz=-mv.z;gl_PointSize=min(uPx*sz*(10./max(dz,.1)),uPx*7.);
+ vec3 coral=vec3(1.,.34,.22),mint=vec3(.3,1.,.66),ice=vec3(.72,.84,1.);
+ float sig=smoothstep(.1,1.,m+aR*.4-.2);
+ vC=mix(coral,mint,sig);
+ vC=mix(vC,ice,step(.9,aR)*.65);
+ vC+=vec3(.9,1.,.95)*(fo*.7+ring*1.4);
+ vA=uOpacity*(.45+.55*aR)*smoothstep(1.5,5.,dz);
+}`,
+fragmentShader:`varying vec3 vC;varying float vA;
+void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float a=1.-d*2.;a=a*a*a;gl_FragColor=vec4(vC,a*vA*.85);}`});
+const pts=new THREE.Points(geo,mat);
+const grp=new THREE.Group();grp.add(pts);scene.add(grp);
+
+/* stars */
+{const n=MOB?800:1800,a=new Float32Array(n*3);for(let i=0;i<n;i++){const r=25+rnd()*30,th=rnd()*6.283,ph=Math.acos(2*rnd()-1);a.set([r*Math.sin(ph)*Math.cos(th),r*Math.cos(ph),r*Math.sin(ph)*Math.sin(th)-10],i*3)}
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(a,3));
+ scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0x9fb3d9,size:.07,transparent:true,opacity:.55,depthWrite:false})))}
+
+/* post */
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),MOB?.8:1.0,.35,.42);
+composer.addPass(bloom);composer.addPass(new OutputPass());
+
+/* ---- scroll → scene ---- */
+const secs=[...document.querySelectorAll('[data-m]')];
+let tops=[];const measure=()=>{tops=secs.map(s=>[s.offsetTop,s.offsetHeight])};measure();
+const mob=()=>innerWidth<900;
+const sceneAt=()=>{const mid=scrollY+innerHeight*.5;let i=0;for(let k=0;k<secs.length;k++)if(tops[k][0]<=mid)i=k;
+ const a=secs[i],b=secs[i+1]||a;let f=b===a?0:Math.min(1,Math.max(0,(mid-tops[i][0])/tops[i][1]));f=Math.min(1,Math.max(0,(f-.55)/.45));f=f*f*(3-2*f);
+ const v=(el,k)=>+el.dataset[k];const lx=(x)=>mob()?0:x;
+ return{m:v(a,'m')+(v(b,'m')-v(a,'m'))*f,x:lx(v(a,'x'))+(lx(v(b,'x'))-lx(v(a,'x')))*f,o:(v(a,'o')+(v(b,'o')-v(a,'o'))*f)*(mob()&&i>0?.6:1)}};
+
+/* ---- pointer ---- */
+const ndc=new THREE.Vector2(9,9),mw=new THREE.Vector3(99,99,0),tmp=new THREE.Vector3();
+const toWorld=(x,y,out)=>{tmp.set(x,y,.5).unproject(camera).sub(camera.position).normalize();const dist=-camera.position.z/tmp.z;return out.copy(camera.position).addScaledVector(tmp,dist)};
+let hasPtr=false;
+addEventListener('pointermove',e=>{ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);hasPtr=true},{passive:true});
+document.addEventListener('pointerleave',()=>{hasPtr=false});
+let shock0=-9;
+const fire=(x,y)=>{toWorld(x,y,U.uShock.value);shock0=performance.now()};
+addEventListener('pointerdown',e=>{if(e.target.closest('a,button,dialog,#sphere,input,.pc,.feat,.sp,.job,.kpi,.spc'))return;fire(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1)});
+addEventListener('burst',()=>fire(0,0));
+
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<760?13:10;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);measure()});
+addEventListener('load',measure);new ResizeObserver(measure).observe(document.body);
+
+/* ---- loop ---- */
+let cur=sceneAt(),last=performance.now(),lastY=scrollY,vel=0,rotY=0,camX=0,camY=0;
+grp.position.x=cur.x;U.uMorph.value=cur.m;
+const clock=new THREE.Clock();
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ const tg=sceneAt();
+ const ease=RM?1:1-Math.pow(.02,dt);
+ cur.m+=(tg.m-cur.m)*ease;cur.x+=(tg.x-cur.x)*ease;cur.o+=(tg.o-cur.o)*ease;
+ U.uMorph.value=cur.m;U.uOpacity.value=cur.o;grp.position.x=cur.x;
+ if(!RM){U.uTime.value+=dt;
+  const dy=scrollY-lastY;lastY=scrollY;vel+=(dy*.002-vel)*.1;rotY+=dt*.07+vel;
+  grp.rotation.y=rotY;grp.rotation.x=Math.sin(U.uTime.value*.15)*.12+(cur.m>4.5?.0:0);
+  camX+=((hasPtr?ndc.x:0)*.7-camX)*.04;camY+=((hasPtr?ndc.y:0)*.45-camY)*.04;
+  camera.position.x=camX;camera.position.y=camY;camera.lookAt(grp.position.x*.35,0,0);
+ }
+ if(hasPtr&&!RM){toWorld(ndc.x,ndc.y,mw);U.uMouse.value.lerp(mw,.25)}else U.uMouse.value.set(99,99,0);
+ const st=(now-shock0)/1700;U.uShockT.value=st>=1||st<0?1:st;
+ composer.render();
+ if(!RM)requestAnimationFrame(frame);
+}
+requestAnimationFrame(t=>{frame(t);ld.classList.add('done');if(RM){addEventListener('scroll',()=>requestAnimationFrame(frame),{passive:true})}});
+</script>
+</body>
+</html>
