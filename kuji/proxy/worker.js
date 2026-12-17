@@ -3,7 +3,8 @@
  *
  * - 전설의쿠지샵의 "공개 판매 현황" GET 경로만 통과시킵니다.
  * - 쿠키·로그인 정보는 전달하지 않습니다.
- * - 상품 위치를 알 수 있는 비공개 필드(gridOrder, assignedNums 등)는 지운 뒤 응답합니다.
+ * - 당첨 배정값(assignedNums)과 posMap 등 비공개 필드는 지운 뒤 응답합니다.
+ *   표시 순서 gridOrder는 오픈된 칸의 실제 보드 위치 표시용으로만 통과시킵니다(미오픈 당첨칸은 알 수 없음).
  * - 아래 ALLOWED_ORIGINS 에 분석기 주소를 넣으세요.
  */
 const UPSTREAM = 'https://legendkuji.com';
@@ -13,7 +14,7 @@ const ALLOWED_ORIGINS = [
   'http://127.0.0.1:8080',
 ];
 const PATH_RE = /^\/(online-kuji\/(sets(\/[A-Za-z0-9_-]+)?|stats|live-wins)|market\/products)(\?[A-Za-z0-9=&_%.-]*)?$/;
-const PRIVATE_FIELDS = ['gridOrder', 'posMap', 'test_whitelist', 'isWhitelisted'];
+const PRIVATE_FIELDS = ['posMap', 'test_whitelist', 'isWhitelisted'];
 
 function clean(d) {
   const one = (s) => {
