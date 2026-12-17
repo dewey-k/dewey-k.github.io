@@ -124,7 +124,7 @@
         : '관리자 비밀번호를 설정하면 각 쿠지의 공개 API 주소를 볼 수 있어요. (이 기기에만 저장되는 UX 장치이며, 정적 사이트라 실제 접근 제어는 아니에요.)';
     }
   }
-  function setAdmin(on) { isAdmin = on; store.set(ADMIN.on, on); renderAdminApi(); syncAdminUI(); }
+  function setAdmin(on) { isAdmin = on; store.set(ADMIN.on, on); renderAdminApi(); syncAdminUI(); renderPicker(); }
   async function onAdminBtn() {
     const btn = $('#btnAdminUnlock'), pass = $('#adminPass'), msg = $('#adminMsg');
     const act = btn.dataset.act;
@@ -1023,6 +1023,78 @@
     }).join('') || '<li class="empty">진행 중인 쿠지가 없어요.</li>';
   }
 
+  // ───────────────────────── 진행 중인 쿠지 피커
+  let pickerRaw = [];
+  const pkRemain = (s) => num(s.totalCount) - num(s.soldCount);
+  const pkProg = (s) => (num(s.totalCount) ? num(s.soldCount) / num(s.totalCount) : 0);
+  function showPicker(on) {
+    $('#pickerBackdrop').hidden = !on;
+    $('#picker').hidden = !on;
+    document.body.style.overflow = on ? 'hidden' : '';
+    if (on) { S.lastFocusP = document.activeElement; setTimeout(() => $('#pickerSearch').focus(), 40); }
+    else if (S.lastFocusP && S.lastFocusP.focus) S.lastFocusP.focus();
+  }
+  async function openPicker() {
+    showPicker(true);
+    $('#pickerSub').textContent = '진행 중인 쿠지를 불러오는 중…';
+    $('#pickerList').innerHTML = '<div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div>';
+    try {
+      const list = await api('/online-kuji/sets');
+      pickerRaw = (Array.isArray(list) ? list : []).filter((s) => s.status === 'active' && !s.isFree && !s.isPointKuji && num(s.totalCount) > num(s.soldCount));
+      const [k, t] = modeLabel(); setPill(k, t);
+      renderPicker();
+    } catch (err) {
+      showPicker(false);
+      if (err instanceof NeedConnect) {
+        $('#connectPanel').hidden = false; setPill('idle', '연결 필요');
+        $('#connectPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast('목록은 실시간 연결 후 볼 수 있어요. 데모로도 체험할 수 있어요.');
+      } else { toast(`목록을 불러오지 못했어요 (${err.message})`); }
+    }
+  }
+  function renderPicker() {
+    if ($('#picker').hidden) return;
+    const q = ($('#pickerSearch').value || '').trim().toLowerCase();
+    const sort = $('#pickerSort').value;
+    const rows = pickerRaw.filter((s) => !q || String(s.title || '').toLowerCase().includes(q));
+    rows.sort((a, b) =>
+      sort === 'progress' ? pkProg(b) - pkProg(a) :
+        sort === 'remain' ? pkRemain(a) - pkRemain(b) :
+          sort === 'price' ? num(a.unitPrice) - num(b.unitPrice) :
+            new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    $('#pickerSub').textContent = pickerRaw.length
+      ? `진행 중 ${pickerRaw.length}개${q ? ` · '${q}' ${rows.length}개` : ''}${S.mode === 'demo' ? ' · 데모 스냅샷' : ''} · 하나를 골라 분석해요`
+      : '진행 중인 쿠지가 없어요.';
+    $('#pickerList').innerHTML = rows.map((s) => {
+      const r = pkRemain(s), p = pkProg(s);
+      const badges = [];
+      if (s.season) badges.push(`<span class="tag tag-violet">${esc(s.season)}</span>`);
+      if (s.lastOneEnabled || s.hasLastOne) badges.push('<span class="tag tag-amber">라스트원</span>');
+      if (s.hasFirstPrize) badges.push('<span class="tag tag-good">1등 잔여</span>');
+      const url = `${SITE}/online-kuji/sets/${s.id}`;
+      const apiRow = isAdmin
+        ? `<div class="picker-api"><code>${esc(url)}</code><button class="btn btn-ghost btn-sm" type="button" data-copy="${esc(url)}">복사</button></div>`
+        : '';
+      return `<div class="picker-row" role="listitem">
+        <button class="picker-item" type="button" data-set="${esc(s.id)}">
+          ${tile(seasonEmoji(s.season))}
+          <span class="pk-main">
+            <span class="pk-title">${esc(s.title || '이름 없는 쿠지')}</span>
+            <span class="pk-tags">${badges.join('')}</span>
+            <span class="progress sm" aria-hidden="true"><span class="progress-fill" style="width:${(p * 100).toFixed(1)}%"></span></span>
+            <span class="pk-meta">남은 <b>${fmt(r)}</b>장 / ${fmt(num(s.totalCount))} · 장당 <b>${won(num(s.unitPrice))}</b> · ${pct(p, 0)} 판매</span>
+          </span>
+          <span class="pk-go" aria-hidden="true">›</span>
+        </button>${apiRow}
+      </div>`;
+    }).join('') || `<p class="empty">${q ? '검색 결과가 없어요.' : '진행 중인 쿠지가 없어요.'}</p>`;
+  }
+  function pickSet(id) {
+    showPicker(false);
+    $('#linkInput').value = `${SITE}/shop.html?tab=tabOnlineKuji&setId=${id}`;
+    loadSet(id);
+  }
+
   // ───────────────────────── settings sheet
   function openSheet(tab = 'bridge') {
     $('#sheetBackdrop').hidden = false;
@@ -1081,6 +1153,19 @@
     $('#btnRanking').addEventListener('click', loadRanking);
     $('#btnRankRefresh').addEventListener('click', loadRanking);
     $('#btnHowto').addEventListener('click', () => openSheet('bridge'));
+
+    // 진행 중인 쿠지 피커
+    $('#btnPicker').addEventListener('click', openPicker);
+    $('#btnPickerClose').addEventListener('click', () => showPicker(false));
+    $('#pickerBackdrop').addEventListener('click', () => showPicker(false));
+    $('#pickerSearch').addEventListener('input', renderPicker);
+    $('#pickerSort').addEventListener('change', renderPicker);
+    $('#pickerList').addEventListener('click', (e) => {
+      const c = e.target.closest('[data-copy]');
+      if (c) { navigator.clipboard.writeText(c.getAttribute('data-copy')).then(() => toast('주소를 복사했어요')).catch(() => toast('복사하지 못했어요')); return; }
+      const b = e.target.closest('.picker-item'); if (b) pickSet(b.dataset.set);
+    });
+    document.addEventListener('keydown', (e) => { if (!$('#picker').hidden && e.key === 'Escape') showPicker(false); });
     $('#rankList').addEventListener('click', (e) => {
       const b = e.target.closest('[data-set]'); if (!b) return;
       S.lastTopRemain = null; S.lastHoney = null; S.picks = []; S.simN = null;

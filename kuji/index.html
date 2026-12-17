@@ -43,8 +43,15 @@
     <div class="wrap hero-in">
       <span class="eyebrow"><span class="eyebrow-dot"></span>전설의쿠지 온라인쿠지 전용 · 비공식</span>
       <h1>이 쿠지, <span class="grad">지금 들어가도</span> 될까?</h1>
-      <p class="hero-sub">쿠지 링크만 붙여넣으면 남은 1판 가격·상위상 잔여·당첨확률·시세 기반 기대 회수율을 계산해<br class="br-d" /> 진입 여부와 추천 구매 장수를 알려드려요.</p>
+      <p class="hero-sub">진행 중인 쿠지를 고르면 남은 1판 가격·상위상 잔여·당첨확률·시세 기반 기대 회수율을 계산해<br class="br-d" /> 진입 여부와 추천 구매 장수를 알려드려요.</p>
 
+      <div class="hero-cta">
+        <button class="btn btn-primary btn-lg" type="button" id="btnPicker"><span class="btn-label">🎯 진행 중인 쿠지 고르기</span></button>
+      </div>
+      <p class="hero-note">실시간 연결(북마클릿·프록시) 또는 데모에서 목록이 바로 떠요.</p>
+
+      <details class="link-advanced">
+        <summary>링크·세트 ID로 직접 넣기</summary>
       <form id="linkForm" class="link-form" autocomplete="off" novalidate>
         <label for="linkInput" class="link-label">쿠지 링크 또는 세트 ID</label>
         <div class="link-row">
@@ -60,6 +67,7 @@
         <p id="linkError" class="field-error" role="alert" hidden></p>
         <p id="linkHelp" class="link-help">쿠지 화면에서 <b>공유</b> 링크를 복사하거나, 주소창의 <code>setId=</code> 값을 넣어도 돼요.</p>
       </form>
+      </details>
 
       <div class="hero-chips">
         <button class="chip" type="button" id="btnRanking">🏆 지금 꿀쿠지 랭킹</button>
@@ -440,6 +448,31 @@
         </div>
       </section>
     </div>
+  </aside>
+
+  <!-- ───────── 진행 중인 쿠지 피커 ───────── -->
+  <div class="picker-backdrop" id="pickerBackdrop" hidden></div>
+  <aside class="picker" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" hidden>
+    <div class="picker-head">
+      <h2 id="pickerTitle">진행 중인 쿠지</h2>
+      <button class="icon-btn dark" type="button" id="btnPickerClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="picker-tools">
+      <div class="picker-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="pickerSearch" class="input" type="search" inputmode="search" spellcheck="false" placeholder="쿠지 이름 검색" aria-label="쿠지 이름 검색" />
+      </div>
+      <select id="pickerSort" class="input" aria-label="정렬">
+        <option value="new">최신순</option>
+        <option value="progress">진행률 높은순</option>
+        <option value="remain">남은 장수 적은순</option>
+        <option value="price">장당 가격 낮은순</option>
+      </select>
+    </div>
+    <p class="picker-sub muted" id="pickerSub">불러오는 중…</p>
+    <div class="picker-list" id="pickerList" role="list"></div>
   </aside>
 
   <div class="toast-zone" id="toasts" aria-live="polite"></div>
