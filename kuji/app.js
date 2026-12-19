@@ -215,7 +215,7 @@
 
   async function loadSample() {
     if (S.sample) return S.sample;
-    const r = await fetch('data/sample.json?v=2', { cache: 'no-cache' });
+    const r = await fetch('data/sample.json?v=4', { cache: 'no-cache' });
     S.sample = sanitize(await r.json());
     return S.sample;
   }
@@ -567,6 +567,7 @@
     if (set.season) tags.push(`<span class="tag tag-violet">${esc(set.season)}</span>`);
     tags.push(m.ended ? '<span class="tag">종료</span>' : set.status === 'scheduled' ? '<span class="tag tag-blue">오픈 예정</span>' : '<span class="tag tag-good">판매 중</span>');
     if (set.lastOneEnabled) tags.push('<span class="tag tag-amber">라스트원</span>');
+    if (set.yongja_mode === true) tags.push(`<span class="tag tag-hero">🛡️ 용사쿠지${set.yongja_status === 'recruiting' ? ' · 모집중' : ''}</span>`);
     if (num(set.maxPurchase) > 0) tags.push(`<span class="tag">1회 최대 ${fmt(set.maxPurchase)}장</span>`);
     if (S.mode === 'demo') tags.push('<span class="tag tag-dark">데모 스냅샷</span>');
     $('#setTags').innerHTML = tags.join('');
@@ -588,7 +589,10 @@
     badge.className = `verdict-badge ${v.cls}`;
     badge.textContent = v.badge;
     $('#verdictTitle').textContent = v.title;
-    $('#verdictReason').textContent = v.reason + (m.estShare > 0.5 ? ' (시세 대부분이 추정값이라, 아래 표에서 실제 시세로 고치면 더 정확해져요.)' : '');
+    const yongjaNote = (set.yongja_mode === true && set.yongja_status === 'recruiting')
+      ? ` 🛡️ 용사쿠지 최종 모집 단계예요 — 남은 ${fmt(m.remainTickets)}칸만 판매하며, 남은 상위상이 많을수록 꿀도가 높아요.`
+      : '';
+    $('#verdictReason').textContent = v.reason + yongjaNote + (m.estShare > 0.5 ? ' (시세 대부분이 추정값이라, 아래 표에서 실제 시세로 고치면 더 정확해져요.)' : '');
     $('#honeyScore').textContent = m.remainTickets > 0 ? m.score : '–';
     $('#gaugeVal').style.strokeDashoffset = String(157.08 * (1 - (m.remainTickets > 0 ? m.score : 0) / 100));
 
@@ -1121,6 +1125,7 @@
       const badges = [];
       if (s.season) badges.push(`<span class="tag tag-violet">${esc(s.season)}</span>`);
       if (s.lastOneEnabled || s.hasLastOne) badges.push('<span class="tag tag-amber">라스트원</span>');
+      if (s.yongja_mode === true) badges.push(`<span class="tag tag-hero">🛡️ 용사${s.yongja_status === 'recruiting' ? '·모집중' : ''}</span>`);
       if (s.hasFirstPrize) badges.push('<span class="tag tag-good">1등 잔여</span>');
       const url = `${SITE}/online-kuji/sets/${s.id}`;
       const apiRow = isAdmin

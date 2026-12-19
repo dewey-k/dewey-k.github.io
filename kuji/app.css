@@ -225,6 +225,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .tag-amber { background: var(--ok-bg); color: #a16207; }
 .tag-red { background: var(--bad-bg); color: var(--bad); }
 .tag-dark { background: var(--slate-900); color: #fff; }
+.tag-hero { background: #e0f2fe; color: #0369a1; }
 
 /* connect panel */
 .connect { border-color: #fde68a; background: linear-gradient(180deg, #fffbeb, #fff 40%); }
