@@ -28,7 +28,7 @@
     </div>
     <div class="power">전투력 <b id="power">0</b></div>
     <div class="vs-panel" id="vsPanel">
-      <div class="vs-who"><span class="vs-tag">VS</span><b>쿠키냥</b><em id="vsWave">W1</em></div>
+      <div class="vs-who"><span class="vs-tag">VS</span><b id="vsName">쿠키냥</b><em id="vsWave">W1</em></div>
       <div class="vs-bar"><i id="vsBar"></i></div>
       <div class="vs-io"><span class="out">보냄 <b id="vsSent">0</b></span><span class="in">받음 <b id="vsRecv">0</b></span></div>
     </div>
@@ -67,7 +67,10 @@
       <div class="hero-row" id="heroRow"></div>
       <p class="tag">요정을 소환하고, 합치고, 진열장을 지켜요</p>
       <button class="cta" id="startBtn">게임 시작 <small>30 웨이브</small></button>
-      <button class="cta vs-cta" id="vsBtn">대결 모드 <small id="vsRecord">0승 0패</small></button>
+      <div class="vs-row">
+        <button class="cta vs-cta" id="vsBtn">AI 대결 <small id="vsRecord">0승 0패</small></button>
+        <button class="cta vs-cta friend" id="friendBtn">친구 대결 <small>방 코드로 함께</small></button>
+      </div>
       <div class="lobby-row">
         <button class="sub" id="dressBtn"><span class="ico dress"></span>꾸미기</button>
         <button class="sub" id="shopBtn"><span class="ico shop"></span>상점</button>
@@ -94,6 +97,16 @@
         </nav>
         <div class="sheet-body dress-grid" id="dressGrid"></div>
         <p class="note">꾸미기는 능력치에 영향을 주지 않아요.</p>
+      </div>
+    </section>
+
+    <section id="friend" class="overlay sheet-wrap" hidden>
+      <div class="sheet friend-sheet">
+        <header class="sheet-h">
+          <h2>친구 대결</h2>
+          <button class="x" data-close aria-label="닫기">×</button>
+        </header>
+        <div class="f-body" id="fBody"></div>
       </div>
     </section>
 

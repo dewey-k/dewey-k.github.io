@@ -12,6 +12,7 @@ import { Battle, type BattleEvent } from './battle';
 import { ATK_MAX, ATK_STEP, CELL, COLS, ENEMY_LIMIT, FAMS, type Fam, GRADES, GRID_X, GRID_Y, ODDS_MAX, ODDS_TABLE, PATH, ROWS, SKILL_MAX, SKILLS, SLOTS, WAVES, WAVE_TIME, slotPos } from './data';
 import * as Meta from './meta';
 import { botThink } from './bot';
+import { FriendNet, cleanCode, makeCode } from './net';
 import type { UpgradeKind } from './battle';
 import { isMuted, setMuted, sfx, unlockAudio, vibrate } from './sfx';
 import * as M from './models';
@@ -657,13 +658,18 @@ let speed = localStorage.getItem('dessert3d.speed') === '2' ? 2 : 1;
 const skillFloatT = [0, 0, 0, 0];
 const meteorMeshes = new Map<number, { m: THREE.Mesh; t: number; from: THREE.Vector3; to: THREE.Vector3 }>();
 
-type Mode = 'solo' | 'vs';
+type Mode = 'solo' | 'vs' | 'pvp';
 let mode: Mode = 'solo';
+const net = new FriendNet();
+let oppSentSeen = 0;
+let oppLeftT = -1;
+const versusLike = () => mode === 'vs' || mode === 'pvp';
+const oppName = () => (mode === 'pvp' ? net.opp?.nick || '친구' : AI_NAME);
 let ai: Battle | null = null;
 let aiThink = 0;
 const AI_NAME = '쿠키냥';
 
-function newGame(m: Mode = mode) {
+function newGame(m: Mode = mode, seedIn?: number) {
   mode = m;
   for (let i = 0; i < SLOTS; i++) removeUnit(i);
   for (const id of [...enemies.keys()]) disposeEnemy(id);
@@ -671,11 +677,15 @@ function newGame(m: Mode = mode) {
     scene.remove(m);
     shots.delete(id);
   }
-  const seed = SEED + Math.floor(Math.random() * 1000);
-  b = new Battle({ seed, atkMul: 1, bonusSugar: DEBUG_SUGAR, versus: mode === 'vs' });
+  const seed = seedIn ?? SEED + Math.floor(Math.random() * 1000);
+  b = new Battle({ seed, atkMul: 1, bonusSugar: DEBUG_SUGAR, versus: versusLike() });
   ai = mode === 'vs' ? new Battle({ seed: seed + 7777, atkMul: 1, bonusSugar: 0, versus: true }) : null;
   aiThink = 0;
-  app.classList.toggle('vs', mode === 'vs');
+  app.classList.toggle('vs', versusLike());
+  $('vsName').textContent = oppName();
+  oppSentSeen = 0;
+  oppLeftT = -1;
+  $('friend').hidden = true;
   $('upPanel').hidden = true;
   for (const [, mm] of meteorMeshes) scene.remove(mm.m);
   meteorMeshes.clear();
@@ -684,7 +694,7 @@ function newGame(m: Mode = mode) {
   acc = 0;
   $('over').hidden = true;
   $('start').classList.add('hide');
-  banner(mode === 'vs' ? `VS ${AI_NAME}` : 'WAVE 1', 'wave');
+  banner(versusLike() ? `VS ${oppName()}` : 'WAVE 1', 'wave');
   sfx.wave();
   (window as unknown as { __b: Battle }).__b = b;
   (window as unknown as { __ai: Battle | null }).__ai = ai;
@@ -857,6 +867,13 @@ function handle(e: BattleEvent) {
     }
     case 'end':
       if (!running) break;
+      if (mode === 'pvp') {
+        // clearing all 30 waves wins outright; being overrun loses
+        net.set({ st: 'over', cleared: e.won, wave: b.wave, kills: b.stats.kills });
+        void net.push(true);
+        endVersus(e.won);
+        break;
+      }
       if (mode === 'vs') {
         // clearing all waves in versus: the side with more kills takes it
         endVersus(e.won ? b.stats.kills >= (ai?.stats.kills ?? 0) : false);
@@ -1061,9 +1078,10 @@ function updateHud() {
   $('gauge').classList.toggle('danger', pr >= ENEMY_LIMIT * 0.7);
   $('gTxt').textContent = `${pr} / ${ENEMY_LIMIT}`;
   $('power').textContent = fmt(b.power);
-  if (mode === 'vs' && ai) {
-    $('vsWave').textContent = `W${ai.wave}`;
-    ($('vsBar') as HTMLElement).style.width = `${Math.min(100, (ai.pressure / ENEMY_LIMIT) * 100)}%`;
+  const op = mode === 'vs' && ai ? { wave: ai.wave, pr: ai.pressure } : mode === 'pvp' && net.opp ? net.opp : null;
+  if (op) {
+    $('vsWave').textContent = `W${op.wave}`;
+    ($('vsBar') as HTMLElement).style.width = `${Math.min(100, (op.pr / ENEMY_LIMIT) * 100)}%`;
     $('vsSent').textContent = fmt(b.sent);
     $('vsRecv').textContent = fmt(b.received);
   }
@@ -1084,17 +1102,20 @@ function updateHud() {
 
 function showOver(won: boolean) {
   const st = b.stats;
-  const vs = mode === 'vs';
+  const vs = versusLike();
   $('overTitle').textContent = vs ? (won ? '대결 승리!' : '대결 패배…') : won ? '진열장을 지켰어요!' : '진열장이 털렸어요…';
-  $('overSub').textContent = vs ? `나 WAVE ${b.wave} · ${AI_NAME} WAVE ${ai?.wave ?? 0}` : won ? `${WAVES} 웨이브 전부 클리어` : `WAVE ${b.wave}/${WAVES}까지 버텼어요`;
+  $('overSub').textContent = vs ? `나 WAVE ${b.wave} · ${oppName()} WAVE ${mode === 'pvp' ? net.opp?.wave ?? '-' : ai?.wave ?? 0}` : won ? `${WAVES} 웨이브 전부 클리어` : `WAVE ${b.wave}/${WAVES}까지 버텼어요`;
   const rows: [string, string][] = vs
     ? [['보낸 개미', fmt(b.sent)], ['받은 개미', fmt(b.received)], ['처치', fmt(st.kills)], ['최고 등급', GRADES[st.bestGrade].name]]
     : [['최고 등급', GRADES[st.bestGrade].name], ['처치', fmt(st.kills)], ['합성', fmt(st.merges)], ['전투력', fmt(b.power)]];
   $('overStats').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('overGems').textContent = `+${vs ? Meta.gemsForVersus(won) : Meta.gemsForRun(b.wave, won)}`;
-  $('overHint').textContent = vs
+  $('overHint').textContent = mode === 'pvp' && forfeitWin
+    ? '상대가 대결을 떠나서 승리했어요'
+    : vs
     ? won ? '많이 처치할수록 상대에게 개미가 더 몰려가요' : '빠르게 합성해서 처치 수를 늘려 보세요'
     : won ? '대결 모드에서 실력을 겨뤄 보세요' : '설탕으로 확률·공격력·스킬을 강화해 보세요';
+  $('again').textContent = mode === 'pvp' ? (net.me.host ? '다시 대결' : '대기실로') : '다시 하기';
   $('over').hidden = false;
 }
 
@@ -1113,6 +1134,10 @@ function endVersus(won: boolean) {
   running = false;
   b.over = true;
   if (ai) ai.over = true;
+  if (mode === 'pvp') {
+    net.set({ st: 'over', wave: b.wave, kills: b.stats.kills, sent: b.sent });
+    void net.push(true);
+  }
   save.gems += Meta.gemsForVersus(won);
   won ? save.vsWins++ : save.vsLosses++;
   Meta.store(save);
@@ -1302,6 +1327,7 @@ function wireMeta() {
   });
   $('toLobby').addEventListener('click', () => {
     $('over').hidden = true;
+    if (mode === 'pvp') net.set({ st: 'lobby' });
     app.classList.remove('vs');
     $('start').classList.remove('hide');
   });
@@ -1372,6 +1398,181 @@ function refreshPortraits() {
   document.querySelectorAll<HTMLImageElement>('.top-btn img').forEach((im, i) => (im.src = pics[i]));
 }
 
+
+// ----------------------------------------------------------------------------- friend battle (room capability)
+const NICK_KEY = 'dessert3d.nick';
+let nick = (() => {
+  try {
+    return localStorage.getItem(NICK_KEY) || '';
+  } catch {
+    return '';
+  }
+})();
+let forfeitWin = false;
+
+function pvpTick(dt: number) {
+  if (b.outgoing > 0) {
+    sentPulse(b.outgoing);
+    b.outgoing = 0;
+  }
+  net.set({ wave: b.wave, pr: b.pressure, kills: b.stats.kills, sent: b.sent });
+  const o = net.opp;
+  if (o && o.gid === net.me.gid) {
+    oppLeftT = -1;
+    if (o.sent > oppSentSeen) {
+      b.receive(o.sent - oppSentSeen);
+      oppSentSeen = o.sent;
+    }
+    if (o.st === 'over') endVersus(!o.cleared);
+    else if (o.st === 'lobby') {
+      forfeitWin = true;
+      endVersus(true);
+    }
+    return;
+  }
+  // the opponent left or never started this game: they forfeit after a grace period
+  oppLeftT = oppLeftT < 0 ? 0 : oppLeftT + dt;
+  if (oppLeftT > 8) {
+    forfeitWin = true;
+    endVersus(true);
+  }
+}
+
+function hostStart() {
+  if (!net.me.host || !net.opp) return;
+  const gid = Math.random().toString(36).slice(2, 10);
+  const seed = Math.floor(Math.random() * 1e6);
+  net.set({ gid, seed, st: 'play', sent: 0, cleared: false, wave: 1, pr: 0, kills: 0 });
+  void net.push(true);
+  forfeitWin = false;
+  unlockAudio();
+  newGame('pvp', seed);
+}
+
+let fKey = '';
+function renderFriend() {
+  const st = net.status === 'ready' ? (net.inRoom ? 'room' : 'pick') : net.status;
+  const body = $('fBody');
+  if (st !== fKey) {
+    fKey = st;
+    if (st === 'connecting') {
+      body.innerHTML = `<div class="f-msg"><span class="f-spin"></span><p>실시간 연결을 준비하고 있어요…</p></div>`;
+    } else if (st === 'unavailable') {
+      body.innerHTML = `<div class="f-msg"><b>지금 이 화면에서는 친구 대결을 쓸 수 없어요</b>
+        <p>친구 대결은 claude.ai에서 이 게임 링크를 <em>로그인한 계정으로</em> 열었을 때만 연결돼요. 공개 링크로 열었거나 미리보기 화면이면 연결되지 않아요.</p></div>`;
+    } else if (st === 'pick') {
+      body.innerHTML = `
+        <label class="f-field"><span>내 이름</span><input id="fNick" maxlength="10" autocomplete="off" placeholder="예) 딸기왕" /></label>
+        <div class="f-cards">
+          <div class="f-card"><b>방 만들기</b><p>코드를 상대에게 알려 주세요</p><button class="cta" id="fCreate">방 만들기</button></div>
+          <div class="f-card"><b>코드로 입장</b><input id="fCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="방 코드 4자리" /><button class="cta ghost" id="fJoin">입장</button></div>
+        </div>
+        <p class="f-err" id="fErr" role="alert"></p>`;
+      ($('fNick') as HTMLInputElement).value = nick;
+    } else {
+      body.innerHTML = `
+        <div class="f-code"><span>방 코드</span><b id="fCodeShow"></b><button class="f-copy" id="fCopy">복사</button></div>
+        <div class="f-vs">
+          <div class="f-slot me"><img alt="" src="${pics[0]}"><b id="fMe"></b><span id="fMeRole"></span></div>
+          <i class="f-vs-mark">VS</i>
+          <div class="f-slot opp" id="fOppSlot"><img alt="" src="${portrait(-1)}"><b id="fOpp"></b><span id="fOppRole"></span></div>
+        </div>
+        <p class="f-tip">개미 4마리를 잡을 때마다 상대에게 1마리가 넘어가요.<br>먼저 털리면 패배, 30웨이브를 먼저 막으면 승리!</p>
+        <button class="cta" id="fStart"></button>
+        <button class="link f-leave" id="fLeave">방 나가기</button>`;
+    }
+  }
+  if (st !== 'room') return;
+  $('fCodeShow').textContent = net.me.code;
+  $('fMe').textContent = net.me.nick;
+  $('fMeRole').textContent = net.me.host ? '방장 · 나' : '나';
+  const o = net.opp;
+  $('fOppSlot').classList.toggle('wait', !o);
+  $('fOpp').textContent = o ? o.nick : '기다리는 중…';
+  $('fOppRole').textContent = o ? (o.st === 'play' ? '게임 중' : o.host ? '방장' : '입장 완료') : '코드를 알려 주세요';
+  const sb = $('fStart') as HTMLButtonElement;
+  sb.disabled = !net.me.host || !o;
+  sb.textContent = !net.me.host ? '방장이 시작하면 바로 시작돼요' : o ? '대결 시작!' : '상대를 기다리는 중';
+}
+
+function openFriend() {
+  fKey = '';
+  renderFriend();
+  $('friend').hidden = false;
+}
+
+async function enterRoom(code: string, host: boolean) {
+  const n = (($('fNick') as HTMLInputElement | null)?.value ?? nick).trim().slice(0, 10) || (host ? '방장' : '친구');
+  nick = n;
+  try {
+    localStorage.setItem(NICK_KEY, n);
+  } catch {
+    /* private mode */
+  }
+  unlockAudio();
+  try {
+    await net.enter(code, host, n);
+    sfx.reveal(1);
+  } catch {
+    const e = document.getElementById('fErr');
+    if (e) e.textContent = '방에 들어가지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+  fKey = '';
+  renderFriend();
+}
+
+function wireFriend() {
+  let hadOpp = false;
+  net.onChange = () => {
+    if (!$('friend').hidden) renderFriend();
+    const o = net.opp;
+    if (o && !hadOpp) sfx.pop(1.3);
+    hadOpp = !!o;
+    // the guest follows the host's start (and rematches)
+    if (!net.me.host && o?.host && o.st === 'play' && o.gid && o.gid !== net.me.gid) {
+      net.set({ gid: o.gid, seed: o.seed, st: 'play', sent: 0, cleared: false, wave: 1, pr: 0, kills: 0 });
+      void net.push(true);
+      forfeitWin = false;
+      newGame('pvp', o.seed);
+    }
+  };
+  $('friendBtn').addEventListener('click', () => {
+    sfx.tap();
+    openFriend();
+  });
+  $('fBody').addEventListener('click', (ev) => {
+    const id = (ev.target as HTMLElement).closest('button')?.id;
+    if (id === 'fCreate') void enterRoom(makeCode(), true);
+    else if (id === 'fJoin') {
+      const code = cleanCode(($('fCode') as HTMLInputElement).value);
+      if (code.length !== 4) {
+        $('fErr').textContent = '코드 4자리를 입력해 주세요.';
+        sfx.denied();
+        return;
+      }
+      void enterRoom(code, false);
+    } else if (id === 'fStart') hostStart();
+    else if (id === 'fLeave') {
+      void net.exit().then(() => {
+        fKey = '';
+        renderFriend();
+      });
+    } else if (id === 'fCopy') {
+      navigator.clipboard?.writeText(net.me.code).then(
+        () => ($('fCopy').textContent = '복사됨!'),
+        () => ($('fCopy').textContent = '직접 알려 주세요'),
+      );
+    }
+  });
+  $('fBody').addEventListener('input', (ev) => {
+    const el = ev.target as HTMLInputElement;
+    if (el.id === 'fCode') el.value = cleanCode(el.value);
+  });
+  $('fBody').addEventListener('keydown', (ev) => {
+    if ((ev as KeyboardEvent).key === 'Enter' && (ev.target as HTMLElement).id === 'fCode') $('fJoin').click();
+  });
+}
+
 // ----------------------------------------------------------------------------- loop
 const STEP = 1 / 60;
 const clock = new THREE.Clock();
@@ -1407,10 +1608,12 @@ function frame() {
       }
       if (ai.over && running) endVersus(!ai.won || b.stats.kills >= ai.stats.kills);
     }
+    if (mode === 'pvp' && running) pvpTick(dt);
     for (const e of b.drain()) handle(e);
   }
   comboT = Math.max(0, comboT - dt);
   updateTweens(dt);
+  net.tick(dt);
 
   // units
   for (let i = 0; i < SLOTS; i++) {
@@ -1559,7 +1762,13 @@ async function boot() {
     unlockAudio();
     newGame('vs');
   });
-  $('again').addEventListener('click', () => newGame());
+  $('again').addEventListener('click', () => {
+    if (mode !== 'pvp') return newGame();
+    $('over').hidden = true;
+    if (net.me.host && net.opp) return hostStart();
+    openFriend();
+  });
+  wireFriend();
   requestAnimationFrame(frame);
 }
 boot();
