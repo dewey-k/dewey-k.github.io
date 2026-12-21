@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dewey Dive Deep</title>
+<meta name="claude:search" content="An immersive 3D scroll website themed on a deep-sea dive, where scrolling descends from the sunlit surface to the 4,000 m abyss. The headline morphs from Deep Dive to Dewey Dive to Dewey Dive Deep as you sink, with god rays, glowing plankton that react to the cursor, jellyfish and a luminous pearl. Dark, cinematic WebGL landing page similar to award-winning immersive sites.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:dark;--bg:#020c16;--ink:#eafcff;--mut:rgba(226,246,250,.74);--acc:#5ef2e1;--serif:'Instrument Serif',Georgia,serif;--sans:'Pretendard Variable',Pretendard,-apple-system,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:linear-gradient(#0b5d70,#031726 30%,#010810 70%,#000306);background-attachment:fixed}
+body{margin:0;color:var(--ink);font:17px/1.65 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:999px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1.6s ease;z-index:0}
+#gl.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<style>
+.nav{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:18px clamp(18px,4vw,44px)}
+.mark{font:400 26px/1 var(--serif);letter-spacing:.01em;text-shadow:0 1px 12px rgba(0,30,40,.45)}
+.mark i{color:var(--acc);font-style:normal}
+.nav button{background:rgba(255,255,255,.06);border:1px solid rgba(234,252,255,.16);border-radius:999px;padding:0 18px;height:44px;font-size:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .3s}
+.nav button:hover{background:rgba(94,242,225,.16)}
+</style>
+<header class="nav"><span class="mark">Dewey<i>.</i></span><button id="up">수면으로 ↑</button></header>
+
+<style>
+#hl{position:fixed;top:0;left:50%;margin:0;z-index:5;pointer-events:none;width:max-content;white-space:nowrap;font:400 min(150px,20vw)/1 var(--serif);letter-spacing:-.012em;transform:translate(-50%,-50%) translateY(50vh);transform-origin:50% 50%;text-shadow:0 0 48px rgba(110,235,255,.28),0 2px 24px rgba(0,20,30,.35);will-change:transform}
+#hl em{font-style:italic;padding-right:.04em}
+#swap{display:inline-block;position:relative;white-space:nowrap;text-align:left}
+#sa{display:inline-block}
+#sb{position:absolute;left:0;top:0;display:inline-block;white-space:nowrap}
+#w3{display:inline-block;width:0;white-space:nowrap}
+#w3i{display:inline-block}
+.c{display:inline-block;position:relative}
+.g{display:inline-block;will-change:transform,opacity,filter}
+#sb .c,#w3i .c{opacity:0}
+.js #sb .c,.js #w3i .c{opacity:1}.js #sb .g,.js #w3i .g{opacity:0}
+.bb{position:absolute;left:0;top:0;border-radius:50%;border:max(1px,.012em) solid rgba(210,250,255,.78);background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.95) 0 14%,rgba(170,240,255,.2) 42%,rgba(170,240,255,.04) 70%);box-shadow:0 0 .1em rgba(140,240,255,.45);opacity:0;pointer-events:none;will-change:transform,opacity}
+</style>
+<h1 id="hl" aria-label="Deep Dive, Dewey Dive Deep"><span aria-hidden="true">De<span id="swap"><span id="sa"><span class="c">e</span><span class="c">p</span></span><span id="sb"><span class="c">w</span><span class="c">e</span><span class="c">y</span></span></span> <em>Dive</em><span id="w3"><span id="w3i"><span class="c">D</span><span class="c">e</span><span class="c">e</span><span class="c">p</span></span></span></span></h1>
+
+<style>
+.gauge{position:fixed;right:clamp(18px,3vw,40px);top:50%;transform:translateY(-50%);height:46vh;width:70px;z-index:6;display:none}
+.track{position:absolute;right:0;top:0;bottom:0;width:1px;background:linear-gradient(rgba(234,252,255,.5),rgba(94,242,225,.35),rgba(234,252,255,.08))}
+.track span{position:absolute;right:12px;transform:translateY(-50%);font-size:12px;color:rgba(234,252,255,.55);white-space:nowrap;font-variant-numeric:tabular-nums}
+.track span::after{content:"";position:absolute;right:-12px;top:50%;width:7px;height:1px;background:rgba(234,252,255,.45)}
+#gm{position:absolute;right:-4px;top:0;width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 14px var(--acc),0 0 4px #fff;transform:translateY(-50%)}
+.read{position:fixed;left:clamp(18px,4vw,44px);bottom:clamp(16px,3.5vh,36px);z-index:6;display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:6px;font-variant-numeric:tabular-nums}
+.read b{font:400 clamp(34px,5vw,52px)/1 var(--serif)}
+.read span{font-size:14px;color:var(--mut)}
+.read small{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:6px}
+@media(min-width:761px){.gauge{display:block}}
+</style>
+<aside class="gauge" aria-hidden="true"><div class="track" id="track"><i id="gm"></i><span data-d="0">0 m</span><span data-d="200">200</span><span data-d="1000">1,000</span><span data-d="4000">4,000</span></div></aside>
+<div class="read" aria-hidden="true"><b id="dep">0</b><span>m</span><small id="meta">Sunlight zone · 24°C · 1 atm</small></div>
+
+<style>
+main{position:relative;z-index:4}
+.sec{position:relative;min-height:100vh}
+.hero .hint{position:absolute;left:0;right:0;bottom:15vh;margin:0;display:grid;justify-items:center;gap:14px;font-size:14px;color:var(--mut)}
+.hint .line{width:1px;height:56px;background:linear-gradient(var(--ink),transparent);transform-origin:top;animation:drop 2.4s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes drop{0%{transform:scaleY(0);opacity:1}60%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+.morph .lede{position:absolute;left:0;right:0;bottom:16vh;margin:0 auto;padding:0 24px;text-align:center;font-size:clamp(17px,1.6vw,20px);color:var(--mut)}
+.zone{display:flex;align-items:center;padding:20vh clamp(22px,8vw,120px)}
+#s-tw{min-height:130vh}
+#s-mid{min-height:170vh;justify-content:flex-end}
+.copy{max-width:440px}
+.lab{margin:0 0 14px;font-size:14px;color:var(--acc);font-variant-numeric:tabular-nums}
+.copy h2{margin:0 0 18px;font:400 clamp(40px,5vw,64px)/1.05 var(--serif);letter-spacing:-.01em}
+.copy p:last-child{margin:0;color:var(--mut)}
+.aby{min-height:120vh}
+.end{position:absolute;left:0;right:0;top:90vh;display:grid;justify-items:center;gap:22px;padding:0 24px;text-align:center}
+.end p{margin:0;color:var(--mut);font-size:clamp(16px,1.5vw,19px)}
+.end button{height:52px;padding:0 28px;border:0;border-radius:999px;background:var(--acc);color:#02141c;font-weight:600;font-size:16px;box-shadow:0 0 40px rgba(94,242,225,.35);transition:transform .3s,box-shadow .3s}
+.end button:hover{transform:translateY(-2px);box-shadow:0 0 60px rgba(94,242,225,.55)}
+.aby footer{position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:13px;color:rgba(226,246,250,.45)}
+.reveal{opacity:0;transform:translateY(28px);transition:opacity 1.3s ease,transform 1.3s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}}
+@media(max-width:760px){.aby footer{bottom:100px}#s-mid{justify-content:flex-start}.zone{align-items:flex-end;padding-bottom:28vh}}
+</style>
+<main>
+  <section id="s-hero" class="sec hero"><p class="hint"><span>스크롤해서 잠수하기</span><i class="line"></i></p></section>
+  <section id="s-morph" class="sec morph"><p class="lede reveal">눈에 보이는 문제는, 언제나 수면 위의 일부예요.</p></section>
+  <section id="s-tw" class="sec zone"><div class="copy reveal"><p class="lab">200 m · Twilight zone</p><h2>표면 아래를 묻습니다</h2><p>요청을 그대로 받아 적지 않아요. 왜 필요한지, 누가 불편한지, 데이터는 무엇을 말하는지부터 파고듭니다.</p></div></section>
+  <section id="s-mid" class="sec zone"><div class="copy reveal"><p class="lab">1,000 m · Midnight zone</p><h2>빛이 없으면, 직접 비춥니다</h2><p>답이 보이지 않는 구간에서는 기준을 세우고, 프로토타입을 만들어 어둠을 비춰봅니다. 화면을 만지면 주변이 밝아지는 것처럼요.</p></div></section>
+  <section id="s-ret" class="sec"></section>
+  <section id="s-aby" class="sec aby"><div class="end reveal"><p>문제의 바닥에서 원인을 찾아,<br>해결책을 수면 위로 가져옵니다.</p><button id="up2">다시 수면으로</button></div><footer>© 2026 Dewey · 페이지 문구는 예시예요</footer></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const hl=$('#hl'),swap=$('#swap'),sa=$('#sa'),sb=$('#sb'),w3=$('#w3'),w3i=$('#w3i');
+let sd=7;const rn=()=>(sd=(sd*9301+49297)%233280)/233280;
+const mkB=(c,n)=>{const g=document.createElement('span');g.className='g';g.textContent=c.textContent;c.textContent='';c.append(g);c.g=g;c.bs=[];
+  for(let i=0;i<n;i++){const b=document.createElement('span');b.className='bb';const z=.035+Math.pow(rn(),1.6)*.13;b.style.width=b.style.height=z+'em';b.style.left=(8+rn()*84)+'%';b.style.top=(22+rn()*62)+'%';c.append(b);c.bs.push({el:b,rise:.45+rn()*1.25,d:rn()*.42,ph:rn()*6.28,w:.03+rn()*.06})}return c};
+const ca=[...sa.children].map(c=>mkB(c,11)),cb=[...sb.children].map(c=>mkB(c,4)),c3=[...w3i.children].map(c=>mkB(c,5));
+document.documentElement.classList.add('js');
+const bub=(c,l)=>{for(const b of c.bs){const u=cl((l-b.d)/.55);let o=0,t='';
+  if(u>0&&u<1){const y=-b.rise*(1-(1-u)*(1-u)),x=Math.sin(u*7+b.ph)*b.w,pop=u>.84?(u-.84)/.16:0;o=u<.14?u/.14:pop?1-pop:1;t=`translate(-50%,-50%) translate(${x.toFixed(3)}em,${y.toFixed(3)}em) scale(${(.55+u*.55+pop*.9).toFixed(3)})`}
+  b.el.style.opacity=o;b.el.style.transform=t}};
+const hint=$('.hint'),dep=$('#dep'),meta=$('#meta'),gm=$('#gm'),track=$('#track');
+const S={m:$('#s-morph'),t:$('#s-tw'),n:$('#s-mid'),r:$('#s-ret'),a:$('#s-aby')};
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ramp=(x,a,b)=>cl((x-a)/(b-a));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const D=window.DIVE={p:0,s:0,max:1,vh:innerHeight,a:null};
+let vh,vw,max,M,T,N,R,A,wA,wB,W3,gap,fs,DA,TA;
+function pw(x,tab){for(let i=1;i<tab.length;i++){if(x<=tab[i][0]){const[a,b]=tab[i-1],[c,d]=tab[i];return lerp(b,d,cl((x-a)/((c-a)||1)))}}return tab[tab.length-1][1]}
+function measure(){
+  vh=innerHeight;vw=innerWidth;max=Math.max(1,document.documentElement.scrollHeight-vh);
+  M=S.m.offsetTop;T=S.t.offsetTop;N=S.n.offsetTop;R=S.r.offsetTop;A=S.a.offsetTop;
+  sb.style.width='auto';wA=sa.offsetWidth;wB=sb.offsetWidth;W3=w3i.offsetWidth;
+  fs=parseFloat(getComputedStyle(hl).fontSize);gap=fs*.26;
+  DA=[[0,0],[M,40],[T+.3*vh,200],[N+.4*vh,1000],[R,2500],[max,4000]];
+  TA=[[0,24],[200,15],[1000,5],[4000,2]];
+  for(const sp of track.querySelectorAll('span')){const d=+sp.dataset.d;const s=d===0?0:d===200?DA[2][0]:d===1000?DA[3][0]:max;sp.style.top=(s/max*100)+'%'}
+  Object.assign(D,{max,vh,a:{M,T,N,R,A}});
+  update();
+}
+function update(){
+  const s=Math.min(scrollY,max);
+  D.s=s;D.p=s/max;
+  const t1=ramp(s,.08*vh,M-.05*vh);
+  const up=ease(ramp(s,M+.12*vh,M+.62*vh));
+  const back=ease(ramp(s,R-.55*vh,R+.25*vh));
+  const t3=ramp(s,R+.3*vh,Math.min(A+.12*vh,max-1));
+  ca.forEach((c,i)=>{const r=ramp(t1,i*.14,i*.14+.62),l=ease(cl(r*1.6));c.g.style.opacity=Math.pow(1-l,1.4);c.g.style.transform=`translateY(${-l*.1}em) scale(${1+l*.14})`;c.g.style.filter=l>0?`blur(${l*7}px)`:'';bub(c,r)});
+  cb.forEach((c,i)=>{const r=ramp(t1,.34+i*.13,.34+i*.13+.45),l=ease(r);c.g.style.opacity=l;c.g.style.transform=`translateY(${-(1-l)*.55}em)`;c.g.style.filter=l<1?`blur(${(1-l)*9}px)`:'';bub(c,r*.9)});
+  swap.style.width=lerp(wA,wB,ease(ramp(t1,.12,.88)))+'px';
+  const e3=ease(ramp(t3,0,.55));
+  w3.style.width=(W3+gap)*e3+'px';w3i.style.marginLeft=gap+'px';
+  c3.forEach((c,i)=>{const r=ramp(t3,.18+i*.12,.18+i*.12+.42),l=ease(r);c.g.style.opacity=l;c.g.style.transform=`translateY(${-(1-l)*.85}em)`;c.g.style.filter=l<1?`blur(${(1-l)*10}px)`:'';c.g.style.color=l<1?'#9ff8ef':'';bub(c,r*.9)});
+  const W=hl.offsetWidth;
+  const big=Math.min(1,.88*vw/W),sm=Math.min((vw<761?28:40)/fs,.6*vw/W);
+  const k=lerp(lerp(big,sm,up),big,back);
+  const y=lerp(lerp(.5*vh,(vw<761?.135:.12)*vh,up),.52*vh,back);
+  hl.style.transform=`translate(-50%,-50%) translate3d(0,${y.toFixed(1)}px,0) scale(${k.toFixed(4)})`;
+  hint.style.opacity=1-ramp(s,0,.18*vh);
+  const d=pw(s,DA),t=pw(d,TA);
+  dep.textContent=Math.round(d).toLocaleString('en-US');
+  const z=d<200?'Sunlight zone':d<1000?'Twilight zone':d<3999?'Midnight zone':'Abyssal zone';
+  meta.textContent=`${z} · ${t.toFixed(0)}°C · ${Math.round(1+d/10.06).toLocaleString('en-US')} atm`;
+  gm.style.top=(D.p*100)+'%';
+}
+let q=0;const req=()=>{if(!q){q=1;requestAnimationFrame(()=>{q=0;update()})}};
+addEventListener('scroll',req,{passive:true});
+addEventListener('resize',()=>requestAnimationFrame(measure));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.35});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+const top=()=>scrollTo({top:0,behavior:'smooth'});
+$('#up').addEventListener('click',top);$('#up2').addEventListener('click',top);
+measure();
+document.fonts&&document.fonts.ready.then(measure);
+addEventListener('load',measure);
+}
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+THREE.ColorManagement.enabled=false;
+const cv=document.getElementById('gl');
+const small=matchMedia('(max-width:760px)').matches;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
+R.outputColorSpace=THREE.LinearSRGBColorSpace;
+R.setPixelRatio(Math.min(devicePixelRatio,small?1.5:2));
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(50,1,.1,300);
+cam.position.z=10;
+const H=120;
+const U={uTime:{value:0},uDepth:{value:0},uRes:{value:new THREE.Vector2(1,1)},uMouse:{value:new THREE.Vector2(9,9)},uPix:{value:R.getPixelRatio()},uH:{value:H},uAsp:{value:1}};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+
+/* ---------- water background ---------- */
+const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+  uniforms:{uTime:U.uTime,uDepth:U.uDepth,uRes:U.uRes},depthTest:false,depthWrite:false,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,.999,1.);}`,
+  fragmentShader:`
+  varying vec2 vUv;uniform float uTime,uDepth;uniform vec2 uRes;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+  float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p*=2.03;a*=.5;}return v;}
+  float caus(vec2 uv,float t){vec2 p=mod(uv*6.28318,6.28318)-250.;vec2 i=p;float c=1.,k=.005;
+    for(int n=0;n<4;n++){float tt=t*(1.-(3.5/float(n+1)));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1./length(vec2(p.x/(sin(i.x+tt)/k),p.y/(cos(i.y+tt)/k)));}
+    c/=4.;c=1.17-pow(c,1.4);return pow(abs(c),8.);}
+  void main(){
+    vec2 uv=vUv;float asp=uRes.x/uRes.y;vec2 p=vec2((uv.x-.5)*asp,uv.y);float d=uDepth,t=uTime;
+    vec3 A=vec3(.05,.46,.58),B=vec3(.015,.22,.36),C=vec3(.004,.07,.14),D=vec3(.001,.022,.048),E=vec3(0.,.006,.014);
+    vec3 tc=mix(A,B,smoothstep(0.,.22,d));tc=mix(tc,C,smoothstep(.18,.45,d));tc=mix(tc,D,smoothstep(.42,.72,d));tc=mix(tc,E,smoothstep(.7,1.,d));
+    vec3 col=mix(tc*vec3(.28,.4,.5),tc,smoothstep(-.1,1.05,uv.y));
+    float m=fbm(vec2(p.x*1.6,uv.y*1.6-d*9.)+t*.03);col*=.8+.4*m;
+    float sv=1.-smoothstep(0.,.14,d);
+    float sy=.84+d*2.6+(fbm(vec2(p.x*2.,t*.25))-.5)*.06;
+    float surf=smoothstep(sy-.05,sy+.14,uv.y)*.8;
+    float cs=caus(vec2(p.x*.55,uv.y*1.4)+vec2(0.,t*.02),t*.6);
+    col+=surf*sv*(vec3(.1,.34,.42)+cs*vec3(.45,.8,.85)*.55);
+    float rv=1.-smoothstep(.04,.42,d);
+    vec2 q=p-vec2(.18*asp,1.55);float ang=atan(q.x,-q.y);
+    float r=fbm(vec2(ang*9.,t*.12))*fbm(vec2(ang*23.+3.,t*.18+4.));
+    r=pow(r,2.2)*2.6;
+    col+=vec3(.42,.85,.9)*r*smoothstep(-.2,1.,uv.y)*rv*.3;
+    col+=vec3(.2,.5,.55)*caus(p*.9+vec2(0.,d*3.),t*.4)*.06*rv;
+    float g=smoothstep(.78,1.,d);
+    col+=vec3(.15,.6,.75)*g*.2*exp(-length(vec2(p.x,uv.y-.7)*vec2(1.,1.4))*2.3);
+    col+=vec3(.04,.1,.17)*g*.5*smoothstep(.45,0.,uv.y)*(.6+.4*fbm(vec2(p.x*3.,t*.05)));
+    float vg=smoothstep(1.35,.25,length((uv-.5)*vec2(asp*.85,1.)));
+    col*=mix(.55,1.,vg);
+    col+=(hash(uv*uRes+fract(t)*91.)-.5)*.018;
+    gl_FragColor=vec4(max(col,0.),1.);
+  }`
+}));
+bg.frustumCulled=false;bg.renderOrder=-1;scene.add(bg);
+
+/* ---------- plankton & marine snow ---------- */
+const pMat=new THREE.ShaderMaterial({
+  uniforms:{uTime:U.uTime,uMouse:U.uMouse,uPix:U.uPix,uH:U.uH,uAsp:U.uAsp},
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`
+  attribute float aSize,aSeed,aKind;uniform float uTime,uPix,uH,uAsp;uniform vec2 uMouse;
+  varying float vA;varying vec3 vC;
+  void main(){
+    vec3 p=position;
+    p.x+=sin(uTime*.2+aSeed*6.28)*.35;p.y+=sin(uTime*.13+aSeed*12.)*.3;p.z+=cos(uTime*.17+aSeed*9.)*.3;
+    vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+    float dist=max(-mv.z,.5);
+    vec2 ndc=gl_Position.xy/gl_Position.w;
+    float m=smoothstep(.42,0.,length((ndc-uMouse)*vec2(uAsp,1.)));
+    float tw=.55+.45*sin(uTime*(.8+aSeed*2.5)+aSeed*40.);
+    float dn=clamp(-position.y/uH,0.,1.);
+    float snow=(1.-.8*smoothstep(.15,.7,dn))*.42;
+    vA=mix(snow*(1.+m*1.2),tw*(.55+m*3.2),aKind);
+    vC=mix(vec3(.78,.9,.95),mix(vec3(.25,.95,1.),vec3(.5,.55,1.),aSeed),aKind);
+    gl_PointSize=min(aSize*uPix*(16./dist)*(1.+m*1.3*aKind),60.);
+  }`,
+  fragmentShader:`varying float vA;varying vec3 vC;
+  void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a*=a;gl_FragColor=vec4(vC*vA*a,1.);}`
+});
+function makePoints(n,fn){
+  const P=new Float32Array(n*3),Sz=new Float32Array(n),Sd=new Float32Array(n),K=new Float32Array(n);
+  for(let i=0;i<n;i++){const o=fn(i);P.set(o.p,i*3);Sz[i]=o.s;Sd[i]=Math.random();K[i]=o.k}
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('aSize',new THREE.BufferAttribute(Sz,1));
+  g.setAttribute('aSeed',new THREE.BufferAttribute(Sd,1));g.setAttribute('aKind',new THREE.BufferAttribute(K,1));
+  const pts=new THREE.Points(g,pMat);pts.frustumCulled=false;return pts;
+}
+scene.add(makePoints(small?2600:5200,()=>{
+  const y=8-Math.random()*(H+16),dn=Math.min(1,Math.max(0,-y/H));
+  const k=Math.random()<ss(.2,.6,dn)*.8?1:0;
+  return{p:[rnd(-16,16),y,rnd(-28,5)],s:k?rnd(1.2,3.4):rnd(.6,2),k};
+}));
+
+/* ---------- twilight fish school ---------- */
+const NF=small?260:420,FA=new Float32Array(NF*4),FP=new Float32Array(NF*3);
+for(let i=0;i<NF;i++){FA.set([Math.random()*6.283,rnd(2.4,4.2),rnd(-.7,.7),rnd(.16,.24)],i*4)}
+const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(FP,3));fg.setAttribute('aF',new THREE.BufferAttribute(FA,4));
+const school=new THREE.Points(fg,new THREE.ShaderMaterial({
+  uniforms:{uTime:U.uTime,uPix:U.uPix},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`attribute vec4 aF;uniform float uTime,uPix;varying float vA;
+  void main(){float th=aF.x+uTime*aF.w;float R=aF.y*(1.+.16*sin(th*2.+aF.x*3.));
+    vec3 p=vec3(cos(th)*R,aF.z+sin(th*3.+aF.x)*.35,sin(th)*R*.55);
+    vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+    vA=.25+.75*pow(max(0.,sin(th*1.+aF.x*7.)),6.);
+    gl_PointSize=uPix*2.2*(14./max(-mv.z,1.));}`,
+  fragmentShader:`varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.75,.9,1.)*vA*smoothstep(.5,.1,d)*.9,1.);}`
+}));
+school.frustumCulled=false;scene.add(school);
+
+/* ---------- jellyfish ---------- */
+const bellGeo=new THREE.SphereGeometry(1,56,28,0,Math.PI*2,0,Math.PI*.5);
+const jellyVS=`uniform float uTime,uPh;varying vec3 vN,vV,vP;varying float vY;
+void main(){vec3 p=position;float yy=p.y;float k=sin(uTime*1.6+uPh);
+  p.xz*=(1.-.13*k*(1.-yy*.6))*(1.+.14*smoothstep(.3,0.,yy));p.y*=1.+.1*k;
+  vec4 mv=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vP=position;vY=yy;gl_Position=projectionMatrix*mv;}`;
+const jellyFS=`uniform vec3 uC;uniform float uTime,uPh;varying vec3 vN,vV,vP;varying float vY;
+void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);
+  float a=atan(vP.z,vP.x);float canals=pow(abs(cos(a*4.)),18.)*smoothstep(1.,.2,vY);
+  float rim=smoothstep(.2,0.,vY);float pulse=.7+.3*sin(uTime*1.6+uPh-1.);
+  vec3 c=uC*(f*1.05+canals*.55+rim*.9+.05)*pulse+vec3(1.)*pow(f,6.)*.22;
+  gl_FragColor=vec4(c,1.);}`;
+const JC=[[-4.6,2.6,-5,1.5,[.42,.95,1.]],[-8,-2.5,-12,2.3,[.6,.55,1.]],[-1.8,-6.2,-3,1,[.42,.95,1.]],[-2.6,7.2,-15,1.9,[1.,.5,.85]],[-9,-10,-11,1.7,[.5,.78,1.]]];
+const jellies=JC.map(([x,y,z,s,c],j)=>{
+  const g=new THREE.Group();
+  const uni={uTime:U.uTime,uPh:{value:j*1.7},uC:{value:new THREE.Vector3(...c)}};
+  const bell=new THREE.Mesh(bellGeo,new THREE.ShaderMaterial({uniforms:uni,vertexShader:jellyVS,fragmentShader:jellyFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+  g.add(bell);
+  const tents=[],SEG=28;
+  const mk=(n,r,L,amp,fr)=>{for(let i=0;i<n;i++){
+    const ph=i/n*6.283+rnd(-.2,.2),geo=new THREE.BufferGeometry(),pos=new Float32Array(SEG*3),col=new Float32Array(SEG*3);
+    for(let k=0;k<SEG;k++){const f=Math.pow(1-k/(SEG-1),1.3)*.75;col.set([c[0]*f,c[1]*f,c[2]*f],k*3)}
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+    const line=new THREE.Line(geo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+    line.frustumCulled=false;g.add(line);tents.push({pos,geo,ph,r,L:L*rnd(.8,1.2),amp,fr});
+  }};
+  mk(small?9:14,1.02,3.6,.24,1.2);mk(4,.22,2.3,.36,.7);
+  const sc=small?s*.8:s;g.scale.setScalar(sc);
+  g.userData={x:small?x*.55:x,y,z,j,tents,SEG};
+  scene.add(g);return g;
+});
+function animJelly(g,t){
+  const {x,y,z,j,tents,SEG}=g.userData;const k=Math.sin(t*1.6+j*1.7);
+  g.position.set(x+Math.sin(t*.13+j)*.5,g.userData.base+y+Math.sin(t*.4+j*2.)*.5+(1-Math.cos(t*1.6+j*1.7))*.08,z);
+  g.rotation.set(Math.sin(t*.3+j)*.12,t*.08+j,Math.cos(t*.25+j)*.1);
+  for(const tn of tents){const{pos,ph,r,L,amp,fr}=tn;
+    for(let i=0;i<SEG;i++){const u=i/(SEG-1);const rr=r*(1-.3*u)*(1+.1*k*(u<.05?1:0));
+      pos[i*3]=Math.cos(ph)*rr+Math.sin(t*fr+u*6.+ph*3.)*amp*u;
+      pos[i*3+1]=-u*L*(1-.05*k)+.02;
+      pos[i*3+2]=Math.sin(ph)*rr+Math.cos(t*fr*.9+u*5.+ph*2.)*amp*u;}
+    tn.geo.attributes.position.needsUpdate=true;}
+}
+
+/* ---------- abyssal pearl ---------- */
+const pearlG=new THREE.Group();scene.add(pearlG);
+const pearl=new THREE.Mesh(new THREE.SphereGeometry(1,72,72),new THREE.ShaderMaterial({
+  uniforms:{uTime:U.uTime},
+  vertexShader:`varying vec3 vN,vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform float uTime;varying vec3 vN,vV;
+  void main(){vec3 n=normalize(vN),v=normalize(vV);float f=1.-max(dot(n,v),0.);
+    vec3 ir=.5+.5*cos(6.2831*(f*1.3+vec3(0.,.33,.67)+uTime*.04));
+    float l=max(dot(n,normalize(vec3(.3,.8,.6))),0.);
+    vec3 base=vec3(.8,.9,1.)*(.6+.4*l)+pow(max(dot(reflect(-normalize(vec3(.3,.8,.6)),n),v),0.),40.)*.8;
+    vec3 c=mix(base,ir,smoothstep(.15,1.,f)*.7)*.62+pow(f,3.)*vec3(.4,.9,1.)*.55;
+    gl_FragColor=vec4(c*(.92+.08*sin(uTime*1.2)),1.);}`
+}));
+pearlG.add(pearl);
+const halo=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.ShaderMaterial({
+  uniforms:{uTime:U.uTime},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform float uTime;varying vec2 vUv;void main(){float r=length(vUv-.5)*2.;float a=exp(-r*r*5.)*.22+exp(-r*3.5)*.14;a*=.85+.15*sin(uTime*1.2);gl_FragColor=vec4(vec3(.3,.85,1.)*a,1.);}`
+}));
+pearlG.add(halo);
+const ring=new THREE.Group();ring.rotation.x=1.15;pearlG.add(ring);
+ring.add(makePoints(small?500:900,()=>{const a=Math.random()*6.283,r=rnd(1.9,3.6)+Math.pow(Math.random(),3)*1.5;return{p:[Math.cos(a)*r,rnd(-.12,.12)*r*.4,Math.sin(a)*r],s:rnd(.8,2.4),k:1}}));
+
+/* ---------- post ---------- */
+const comp=new EffectComposer(R);
+comp.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.6,.55,.34);
+comp.addPass(bloom);comp.addPass(new OutputPass());
+
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();U.uRes.value.set(w,h);U.uAsp.value=w/h;}
+addEventListener('resize',size);size();
+
+let tx=9,ty=9,mx=0,my=0,cx=0,cy=0,idle=0;
+const setM=(X,Y)=>{tx=X/innerWidth*2-1;ty=-(Y/innerHeight*2-1);idle=performance.now()};
+addEventListener('pointermove',e=>setM(e.clientX,e.clientY),{passive:true});
+addEventListener('touchstart',e=>setM(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+addEventListener('touchmove',e=>setM(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+document.addEventListener('pointerleave',()=>{tx=ty=9});
+
+let sp=window.DIVE?.p||0,tm=still?12:0,last=performance.now(),first=true;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;if(!still)tm+=dt;
+  const D=window.DIVE||{p:0};
+  sp+=(D.p-sp)*Math.min(1,dt*4.5);
+  U.uTime.value=tm;U.uDepth.value=sp;bloom.strength=.4+.45*ss(.05,.5,sp);
+  if(now-idle>2600&&matchMedia('(pointer:coarse)').matches){tx=ty=9}
+  const far=tx>5;mx+=((far?0:tx)-mx)*.05;my+=((far?0:ty)-my)*.05;
+  U.uMouse.value.x+=(tx-U.uMouse.value.x)*(far?1:.18);U.uMouse.value.y+=(ty-U.uMouse.value.y)*(far?1:.18);
+  const yc=-sp*H;
+  cam.position.set(mx*.8,yc,10);cam.lookAt(mx*.25,yc-.4+my*.3,0);
+  if(D.a){
+    const jb=-((D.a.N+.85*D.vh)/D.max)*H,sb=-((D.a.T+.65*D.vh)/D.max)*H;
+    jellies.forEach(g=>{g.userData.base=jb;animJelly(g,tm)});
+    school.position.set(small?1:3,sb,-6);school.rotation.z=.25;
+  }else jellies.forEach(g=>{g.userData.base=-H*.6;animJelly(g,tm)});
+  pearlG.position.set(0,-H+2.3,-2);
+  pearl.rotation.y=tm*.1;ring.rotation.z=-tm*.06;halo.quaternion.copy(cam.quaternion);
+  comp.render();
+  if(first){first=false;cv.classList.add('on')}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
