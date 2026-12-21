@@ -1471,8 +1471,10 @@ function renderFriend() {
     if (st === 'connecting') {
       body.innerHTML = `<div class="f-msg"><span class="f-spin"></span><p>실시간 연결을 준비하고 있어요…</p></div>`;
     } else if (st === 'unavailable') {
-      body.innerHTML = `<div class="f-msg"><b>지금 이 화면에서는 친구 대결을 쓸 수 없어요</b>
-        <p>친구 대결은 claude.ai에서 이 게임 링크를 <em>로그인한 계정으로</em> 열었을 때만 연결돼요. 공개 링크로 열었거나 미리보기 화면이면 연결되지 않아요.</p></div>`;
+      body.innerHTML = net.kind === 'supabase'
+        ? `<div class="f-msg"><b>대결 서버에 연결하지 못했어요</b><p>인터넷 연결을 확인하고 페이지를 새로고침해 주세요.</p></div>`
+        : `<div class="f-msg"><b>이 화면에서는 친구 대결을 쓸 수 없어요</b>
+        <p>로그인 없이 바로 함께하려면 <em>dewey-k.github.io/dessert</em> 에서 열어 주세요.</p></div>`;
     } else if (st === 'pick') {
       body.innerHTML = `
         <label class="f-field"><span>내 이름</span><input id="fNick" maxlength="10" autocomplete="off" placeholder="예) 딸기왕" /></label>

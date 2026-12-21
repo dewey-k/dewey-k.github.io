@@ -74,9 +74,67 @@ function parse(p: Readonly<Record<string, unknown>>): PeerState | null {
 }
 
 export type NetStatus = 'connecting' | 'unavailable' | 'ready';
+export type NetKind = 'claude' | 'supabase';
+
+// Public (browser) credentials of the game's own Supabase project. Only Realtime
+// presence is used: no tables, no auth, nothing stored.
+const SB_URL = 'https://wiseszamoeumcbfujzfe.supabase.co';
+const SB_KEY = 'sb_publishable_s41yM441QYFETWtZ9W0iOg_sF6_wj3b';
+
+/** Supabase Realtime presence wrapped in the same shape as the artifact room. */
+async function supabaseNs(): Promise<RoomNs> {
+  const { createClient } = await import('@supabase/supabase-js');
+  const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const me = Math.random().toString(36).slice(2, 12);
+  const none: RoomLike = { presence: async () => {}, peers: () => [], onPeers: () => () => {}, connected: () => false };
+  return {
+    ...none,
+    join: (name: string) =>
+      new Promise<RoomLike>((resolve, reject) => {
+        const ch = sb.channel(name, { config: { presence: { key: me } } });
+        let mine: Record<string, unknown> = {};
+        let list: RawPeer[] = [];
+        let live = false;
+        const hs = new Set<(c: { peers: readonly RawPeer[] }) => void>();
+        const sync = () => {
+          const st = ch.presenceState() as Record<string, Record<string, unknown>[]>;
+          list = Object.entries(st).map(([k, arr]) => ({ peer: k, isMe: k === me, sameTab: k === me, kind: 'viewer', presence: arr[arr.length - 1] ?? {} }));
+          hs.forEach((h) => h({ peers: list }));
+        };
+        const room: RoomLike = {
+          presence: async (patch) => {
+            mine = { ...mine };
+            for (const [k, v] of Object.entries(patch)) v === null ? delete mine[k] : (mine[k] = v);
+            await ch.track(mine);
+          },
+          peers: () => list,
+          onPeers: (h) => {
+            hs.add(h);
+            return () => hs.delete(h);
+          },
+          connected: () => live,
+          leave: async () => {
+            live = false;
+            await ch.untrack().catch(() => {});
+            await sb.removeChannel(ch);
+          },
+        };
+        ch.on('presence', { event: 'sync' }, sync).subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            live = true;
+            resolve(room);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            live = false;
+            reject(new Error(status));
+          }
+        });
+      }),
+  };
+}
 
 export class FriendNet {
   status: NetStatus = 'connecting';
+  kind: NetKind = 'claude';
   private ns: RoomNs | null = null;
   private room: RoomLike | null = null;
   private filterByCode = false;
@@ -91,7 +149,18 @@ export class FriendNet {
   constructor() {
     const c = (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
     if (!c?.use) {
-      this.status = 'unavailable';
+      // standalone site (e.g. GitHub Pages): use Supabase Realtime
+      this.kind = 'supabase';
+      supabaseNs()
+        .then((ns) => {
+          this.ns = ns;
+          this.status = 'ready';
+          this.onChange();
+        })
+        .catch(() => {
+          this.status = 'unavailable';
+          this.onChange();
+        });
       return;
     }
     c.use('room')
@@ -117,7 +186,8 @@ export class FriendNet {
     try {
       this.room = await this.ns.join(`dessert-${code.toLowerCase()}`);
       this.filterByCode = false;
-    } catch {
+    } catch (err) {
+      if (this.kind === 'supabase') throw err;
       // named rooms not offered here: share the page-wide room and filter by code
       this.room = this.ns;
       this.filterByCode = true;
