@@ -92,6 +92,15 @@ const camera = new THREE.PerspectiveCamera(30, 9 / 16, 0.5, 120);
 const camTarget = new THREE.Vector3(0, 0, -0.35);
 let camBase = new THREE.Vector3();
 let shake = 0;
+let recvPending = 0;
+let recvShownAt = -99;
+function flushRecv() {
+  if (!recvPending) return;
+  floatText(new THREE.Vector3(-3.6, 0.6, -2.9), `개미 ${recvPending}마리 침공!`, 'warn', true);
+  sfx.warn();
+  recvPending = 0;
+  recvShownAt = t;
+}
 
 const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
 const composer = new EffectComposer(renderer, rt);
@@ -685,6 +694,8 @@ function newGame(m: Mode = mode, seedIn?: number) {
   $('vsName').textContent = oppName();
   oppSentSeen = 0;
   oppLeftT = -1;
+  recvPending = 0;
+  recvShownAt = -99;
   $('friend').hidden = true;
   $('upPanel').hidden = true;
   for (const [, mm] of meteorMeshes) scene.remove(mm.m);
@@ -900,11 +911,13 @@ function handle(e: BattleEvent) {
       break;
     }
     case 'received': {
-      floatText(new THREE.Vector3(-3.6, 0.6, -2.9), `개미 ${e.n}마리 침공!`, 'warn', true);
-      sfx.warn();
-      app.classList.remove('alert');
-      void app.offsetWidth;
-      app.classList.add('alert');
+      // calm feedback: pulse the counter, and announce batches at most every 4 s
+      recvPending += e.n;
+      const el = $('vsRecv');
+      el.classList.remove('pulse');
+      void el.offsetWidth;
+      el.classList.add('pulse');
+      if (t - recvShownAt > 4) flushRecv();
       break;
     }
   }
@@ -1612,6 +1625,7 @@ function frame() {
     for (const e of b.drain()) handle(e);
   }
   comboT = Math.max(0, comboT - dt);
+  if (recvPending && running && t - recvShownAt > 4) flushRecv();
   updateTweens(dt);
   net.tick(dt);
 
@@ -1673,7 +1687,7 @@ function frame() {
       v.g.position.set(p.x, 0.13 + hop * 0.07, p.z);
       if (!frozen) v.legs.rotation.x = Math.sin(t * 26 + v.phase) * 0.3;
       v.flash = Math.max(0, v.flash - dt * 7);
-      v.mat.emissiveIntensity = v.flash * 0.9;
+      v.mat.emissiveIntensity = v.flash * 0.3;
       v.mat.color.setRGB(1, 1, 1);
       if (e.slowT > 0) v.mat.color.setRGB(0.75, 1, 0.92);
       if (e.sent) v.mat.color.setRGB(1.35, 0.62, 0.66);

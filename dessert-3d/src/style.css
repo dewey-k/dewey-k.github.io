@@ -386,6 +386,8 @@ td i { display: inline-block; width: 3.6cqw; height: 3.6cqw; border-radius: 50%;
 .vs-io { display: flex; justify-content: space-between; font-size: 3.2cqw; color: #8a5a6b; }
 .vs-io b { font-weight: 400; color: var(--ink); font-size: 3.8cqw; }
 .vs-io .out b { color: #1aa57a; } .vs-io .in b { color: #e04a72; }
+#vsRecv.pulse { display: inline-block; animation: recvPulse 0.6s ease-out; }
+@keyframes recvPulse { 40% { transform: scale(1.35); color: #ff3f66; } }
 #vsSent.pulse { display: inline-block; animation: bump 0.45s cubic-bezier(.3, 1.6, .5, 1); }
 .float.sent { color: #b8ffe6; font-size: 5.4cqw; animation-duration: 1.1s; }
 #app.alert::after {
