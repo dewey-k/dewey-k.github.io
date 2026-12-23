@@ -1104,8 +1104,7 @@ function updateRaid(oppShare: number) {
   const kind = ATTACK_KINDS[bt.attackKind];
   if (kind !== kindShown) {
     kindShown = kind;
-    ($('vsKind') as HTMLImageElement).src = enemyPortrait(kind);
-    $('vsKind').title = `지금 보내는 적: ${ENEMIES[kind].name}`;
+    $('vsKind').innerHTML = `<img src="${enemyPortrait(kind)}" alt="" title="지금 보내는 적: ${ENEMIES[kind].name}">`;
   }
   // turning points: say it once, and again only after things calmed down
   const low = oppShare >= VS.crisisAt;
