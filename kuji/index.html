@@ -9,7 +9,7 @@
   <meta name="referrer" content="no-referrer" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="app.css?v=4" />
+  <link rel="stylesheet" href="app.css?v=5" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍯</text></svg>" />
 </head>
 <body>
@@ -70,7 +70,8 @@
       </details>
 
       <div class="hero-chips">
-        <button class="chip" type="button" id="btnRanking">🏆 지금 꿀쿠지 랭킹</button>
+        <button class="chip" type="button" id="btnRanking">⏱️ 진입 타이밍 순위</button>
+        <button class="chip" type="button" id="btnStats">📊 과거 당첨 통계</button>
         <button class="chip" type="button" id="btnDemo">🧪 데모 데이터로 체험</button>
         <button class="chip" type="button" id="btnHowto">📘 실시간 연결 방법</button>
       </div>
@@ -301,15 +302,69 @@
       <!-- ───────── 랭킹 ───────── -->
       <section id="ranking" class="card" hidden aria-labelledby="rankTitle">
         <div class="card-head">
-          <span class="tile tile-yellow" aria-hidden="true">🏆</span>
+          <span class="tile tile-yellow" aria-hidden="true">⏱️</span>
           <div class="grow">
-            <h2 id="rankTitle">지금 꿀쿠지 랭킹</h2>
-            <p class="muted" id="rankSub">진행 중인 모든 온라인쿠지를 꿀지수 순으로 정렬했어요.</p>
+            <h2 id="rankTitle">진입 타이밍 순위</h2>
+            <p class="muted" id="rankSub" role="status">진행 중인 쿠지를 지금 들어가기 유리한 순서로 정렬해요.</p>
           </div>
           <button class="btn btn-ghost btn-sm" type="button" id="btnRankRefresh">새로고침</button>
         </div>
+        <div class="seg" id="rankFilter" role="group" aria-label="상태별로 보기"></div>
         <ol class="rank-list" id="rankList"></ol>
+        <details class="rank-how">
+          <summary>순위 읽는 법</summary>
+          <ul class="why-list">
+            <li><b>회수율</b>은 남은 상품의 시세 평균 ÷ 장당 가격이에요. 100%를 넘으면 평균적으로 낸 돈보다 가치가 큰 판이에요.</li>
+            <li><b>“○장 더 나가면”</b>은 상위상이 그대로 남은 채 하위상만 빠졌을 때 회수율이 100%가 되는 지점이에요. 옆의 확률은 실제로 그렇게 될 가능성이에요.</li>
+            <li><b>기다린다고 저절로 좋아지지는 않아요.</b> 상위상도 같이 빠질 수 있어서, 장당 기대값은 평균적으로 그대로예요. 단, <b>전부 구매</b>는 남은 장수가 줄수록 라스트원 몫이 커져 유리해져요.</li>
+            <li><b>시세 확인 필요</b>는 계산에 쓴 가치의 절반 이상이 추정값이라는 뜻이에요. 쿠지를 눌러 실제 시세를 넣으면 순위가 다시 계산돼요.</li>
+          </ul>
+        </details>
       </section>
+
+      <!-- 과거 당첨 통계 -->
+      <section id="stats" class="card stats" hidden aria-labelledby="statsTitle">
+        <div class="card-head">
+          <span class="tile tile-indigo" aria-hidden="true">📊</span>
+          <div class="grow">
+            <h2 id="statsTitle">과거 당첨 통계</h2>
+            <p class="muted" id="statsSub" role="status">종료된 쿠지의 공개 결과표를 불러오는 중…</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="btnStatsClose">닫기</button>
+        </div>
+        <div id="statsBody" hidden>
+          <div class="st-filter">
+            <span class="st-filter-label" id="statsDefLabel">상위상 기준</span>
+            <div class="seg" id="statsDef" role="group" aria-labelledby="statsDefLabel">
+              <button type="button" class="seg-btn" data-def="5">희귀 5%</button>
+              <button type="button" class="seg-btn on" data-def="10">희귀 10%</button>
+              <button type="button" class="seg-btn" data-def="20">희귀 20%</button>
+            </div>
+          </div>
+          <div class="st-verdict" id="statsVerdict"></div>
+
+          <h3 class="st-h">과거 통계로 칸을 골랐다면?</h3>
+          <p class="st-desc" id="btDesc"></p>
+          <div class="bt" id="btChart"></div>
+          <div class="st-legend"><span><i class="lg-dot"></i>실제 성적</span><span><i class="lg-band"></i>우연만으로 나오는 범위(95%)</span></div>
+
+          <h3 class="st-h">칸별 상위상 당첨 (1~100번째 칸)</h3>
+          <p class="st-desc" id="heatDesc"></p>
+          <div class="heat" id="heat"></div>
+          <div class="st-legend"><span class="heat-scale">덜 나옴 <i></i> 더 나옴</span><span><i class="lg-out"></i>우연 범위 밖</span></div>
+
+          <h3 class="st-h">칸 번호 끝자리별 당첨</h3>
+          <p class="st-desc" id="digitDesc"></p>
+          <div class="dg" id="digits"></div>
+
+          <details class="rank-how">
+            <summary>표로 보기</summary>
+            <div class="otbl-wrap" tabindex="0" role="region" aria-label="칸별 당첨 통계표"><table class="otbl" id="statsTable"></table></div>
+          </details>
+          <p class="muted small st-foot" id="statsFoot"></p>
+        </div>
+      </section>
+      <div class="viz-tip" id="vizTip" role="tooltip" hidden></div>
 
       <!-- 계산 기준 -->
       <section class="card method" aria-labelledby="methodTitle">
@@ -335,7 +390,7 @@
             <ul class="why-list">
               <li><b>미오픈 칸엔 등급 정보가 아예 없어요.</b> 서버는 번호가 <u>팔린 뒤에만</u> 그 칸의 등급을 공개합니다. 한 세트에서 미오픈 칸 2,016개를 전수 확인했을 때 등급이 공개된 칸은 0개였어요.</li>
               <li><b>표시 순서(gridOrder)는 당첨과 무관해요.</b> 판에 번호가 순서대로 안 보이게 섞어 둔 화면 배치일 뿐이에요. 이미 당첨된 상위상들의 표시 위치를 구간별로 나눠 보면 96~97%로 완전히 균일 — 특정 구역 쏠림이 전혀 없어요.</li>
-              <li><b>진짜 값은 구매하는 순간에만 확정돼요.</b> 한 칸을 사면 그제야 표시 순서가 두 값만 자리바꿈(swap)하며 진실을 드러내요. 그래서 "사기 전"엔 비교할 기준 자체가 없어 '불일치 칸 고르기' 같은 전략이 성립하지 않아요.</li>
+              <li><b>진짜 값은 판매 전에 정해져 봉인되고, 산 뒤에만 공개돼요.</b> 한 칸을 사면 그제야 표시 순서가 두 값만 자리바꿈(swap)하며 실제 번호를 드러내요. 그래서 "사기 전"엔 비교할 기준 자체가 없어 '불일치 칸 고르기' 같은 전략이 성립하지 않아요.</li>
             </ul>
             <p class="muted">결론: 남은 칸은 수학적으로 전부 같은 확률이에요. 그래서 번호는 브라우저 보안 난수로 공정하게 고르고, 판단은 기대값(ROI)에 집중해요. 이 분석기는 상품 위치 같은 비공개 필드를 받지도, 쓰지도 않아요.</p>
           </div>
@@ -484,6 +539,6 @@
 
   <div class="toast-zone" id="toasts" aria-live="polite"></div>
 
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 </body>
 </html>

@@ -10,6 +10,7 @@
   --slate-100: #f1f5f9;
   --slate-200: #e2e8f0;
   --slate-300: #cbd5e1;
+  --line: #e2e8f0;
   --slate-400: #94a3b8;
   --slate-500: #64748b;
   --slate-600: #475569;
@@ -447,7 +448,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .rank-item:hover { border-color: rgba(99,102,241,.45); box-shadow: 0 10px 24px -16px rgba(79,70,229,.6); }
 .rank-item:active { transform: scale(.995); }
 .rank-pos { font-size: 18px; font-weight: 900; color: var(--slate-400); text-align: center; }
-.rank-item:nth-child(-n+3) .rank-pos { color: var(--honey); }
+.rank-list li:nth-child(-n+3) .rank-pos { color: var(--honey); }
 .rank-item .ph { width: 64px; height: 64px; border-radius: 14px; font-size: 28px; }
 .rank-title { font-weight: 800; font-size: 14.5px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rank-meta { font-size: 12.5px; color: var(--slate-500); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -655,3 +656,90 @@ textarea.input, .code-box textarea { font-family: ui-monospace, SFMono-Regular, 
   .picker-tools #pickerSort { width: 100%; }
 }
 @keyframes slideUp { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ── 진입 타이밍 순위 ── */
+#ranking .seg { display: flex; width: fit-content; max-width: 100%; flex-wrap: wrap; margin: 0 0 14px; }
+.tm-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; }
+.tm-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 800; }
+.tm-now { background: var(--good-bg); color: #166534; }
+.tm-check { background: #e0e7ff; color: #3730a3; }
+.tm-wait { background: var(--ok-bg); color: #854d0e; }
+.tm-bad { background: var(--slate-100); color: var(--slate-600); }
+.tm-line { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--slate-700); }
+.tm-line b { color: var(--slate-900); }
+.tm-p { white-space: nowrap; color: var(--slate-500); }
+#ranking .rank-score strong { color: var(--slate-900); font-variant-numeric: tabular-nums; }
+#ranking .rank-score > span { color: var(--slate-500); font-weight: 700; }
+.rank-how { margin-top: 18px; }
+.rank-how > summary { cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--slate-600); padding: 6px 0; }
+.rank-how .otbl-wrap { margin-top: 8px; }
+
+#stats .card-head, #ranking .card-head { flex-wrap: nowrap; }
+#stats .card-head .btn, #ranking .card-head .btn { flex: none; }
+
+/* ── 과거 당첨 통계 ── */
+.stats {
+  --hv-0: #efefef;
+  --hv-up1: #c9dff8; --hv-up2: #94c0f1; --hv-up3: #5a9fe8; --hv-up4: #1c66ba;
+  --hv-dn1: #f8d3d3; --hv-dn2: #f1a8a8; --hv-dn3: #e57777; --hv-dn4: #b92f30;
+}
+.st-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.st-filter .seg { margin: 0; }
+.st-filter-label { font-size: 13px; font-weight: 700; color: var(--slate-600); }
+.st-verdict { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-md); background: var(--slate-50); border: 1px solid var(--line); }
+.st-verdict b { display: block; font-size: 16px; letter-spacing: -.01em; }
+.st-verdict span { display: block; margin-top: 4px; font-size: 13.5px; color: var(--slate-600); }
+.st-h { margin: 30px 0 4px; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.st-desc { margin: 0 0 14px; font-size: 13.5px; color: var(--slate-600); max-width: 640px; text-wrap: pretty; }
+.st-legend { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--slate-600); }
+.st-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-dot { width: 10px; height: 10px; border-radius: 50%; background: #257de0; }
+.lg-band { width: 22px; height: 10px; border-radius: 3px; background: var(--slate-200); }
+.lg-out { width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--slate-900); }
+.st-foot { margin: 16px 0 0; }
+
+.bt-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 128px; align-items: center; gap: 14px; padding: 7px 0; }
+.bt-name { font-size: 13.5px; font-weight: 700; color: var(--slate-700); }
+.bt-plot { position: relative; display: block; height: 26px; }
+.bt-band { position: absolute; top: 6px; height: 14px; border-radius: 4px; background: var(--slate-200); }
+.bt-one { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--slate-400); }
+.bt-dot { position: absolute; top: 7px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #257de0; box-shadow: 0 0 0 2px #fff; }
+.bt-val { font-variant-numeric: tabular-nums; }
+.bt-val b { font-size: 15px; }
+.bt-val small { display: block; font-size: 12px; color: var(--slate-500); }
+.bt-axis { padding: 0; }
+.bt-axis .bt-plot { height: 18px; }
+.bt-axis em { position: absolute; transform: translateX(-50%); font-style: normal; font-size: 12px; color: var(--slate-500); white-space: nowrap; }
+
+.heat { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; max-width: 640px; }
+.heat button { border: 0; padding: 0; height: 38px; border-radius: 5px; font-size: 12.5px; font-weight: 600; color: var(--slate-900); font-variant-numeric: tabular-nums; }
+.heat button.inv { color: #fff; }
+.heat button.out { box-shadow: inset 0 0 0 2px var(--slate-900); }
+.heat button:hover { filter: brightness(.95); }
+.heat button:focus-visible { box-shadow: var(--focus); position: relative; z-index: 1; }
+.heat-scale i { width: 132px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--hv-dn4) 0 11.1%, var(--hv-dn3) 0 22.2%, var(--hv-dn2) 0 33.3%, var(--hv-dn1) 0 44.4%, var(--hv-0) 0 55.5%, var(--hv-up1) 0 66.6%, var(--hv-up2) 0 77.7%, var(--hv-up3) 0 88.8%, var(--hv-up4) 0); }
+
+.dg { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; max-width: 640px; }
+.dg-col { text-align: center; }
+.dg-plot { position: relative; display: block; height: 96px; margin-bottom: 6px; background: linear-gradient(var(--slate-300), var(--slate-300)) center / 100% 1px no-repeat; }
+.dg-plot i { position: absolute; left: 50%; width: 20px; max-width: 70%; transform: translateX(-50%); min-height: 2px; }
+.dg-plot i.up { bottom: 50%; border-radius: 4px 4px 0 0; background: #257de0; }
+.dg-plot i.dn { top: 50%; border-radius: 0 0 4px 4px; background: #ec4647; }
+.dg-col b { display: block; font-size: 13.5px; }
+.dg-col small { font-size: 12px; color: var(--slate-500); font-variant-numeric: tabular-nums; }
+
+.viz-tip { position: fixed; z-index: 70; max-width: 260px; padding: 9px 12px; border-radius: 10px; background: var(--slate-900); color: #fff; font-size: 12.5px; line-height: 1.5; pointer-events: none; box-shadow: var(--shadow-pop); }
+.viz-tip b, .viz-tip span { display: block; }
+.viz-tip span { color: #cbd5e1; }
+
+@media (max-width: 560px) {
+  .bt-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .bt-row .bt-plot { grid-column: 1 / -1; grid-row: 2; }
+  .bt-val { text-align: right; }
+  .bt-val small { display: inline; margin-left: 6px; }
+  .bt-axis span:not(.bt-plot) { display: none; }
+  .bt-axis em:first-child { transform: none; }
+  .bt-axis em:last-child { transform: translateX(-100%); }
+  .heat button { height: 32px; font-size: 12px; }
+  #ranking .rank-item { align-items: start; }
+}
