@@ -71,6 +71,24 @@ function ant() {
   b.add(new RoundedBoxGeometry(0.31, 0.06, 0.31, 2, 0.02), 0xffd6e2, V(0, 0.86, -0.38), V(0.3, 0.5, 0.1));
   return b.build();
 }
+/** Versus only: a golden ant with a lucky star on its back. */
+function lucky() {
+  const b = new Builder();
+  const P = 0xffd65c, PD = 0xf4b93a;
+  b.add(sph(0.3, 24, 16), PD, V(0, 0.33, -0.4), V(-0.3, 0, 0), V(1, 0.88, 1.2));
+  b.add(sph(0.15, 16, 10), P, V(0, 0.3, -0.06));
+  b.add(sph(0.3, 28, 20), P, V(0, 0.44, 0.27));
+  enemyFace(b, 0.48, 0.53);
+  antennae(b, 0.68, 0.3, 0xffffff);
+  const star = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.13 : 0.26;
+    i ? star.lineTo(Math.cos(a) * r, Math.sin(a) * r) : star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  star.closePath();
+  b.add(new THREE.ExtrudeGeometry(star, { depth: 0.08, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 3 }), 0xfff3b0, V(0, 0.86, -0.36), V(-0.25, 0, 0));
+  return b.build();
+}
 function runner() {
   const b = new Builder();
   const P = 0xffb07a, PD = 0xf79560;
@@ -235,6 +253,7 @@ export const ENEMY_MODELS: Record<EnemyKind, EnemyModel> = {
   bee: { body: bee(), wings: 1.1, hover: 0.34, scale: 0.82, bar: 1.5 },
   jelly: { body: jelly(), scale: 0.9, bar: 1.15, jelly: true },
   jellet: { body: jellet(), scale: 0.52, bar: 0.75, jelly: true },
+  lucky: { body: lucky(), legs: legsGeo(0xd99a2b), scale: 0.95, bar: 1.4 },
   king: { body: king(), legs: legsGeo(0x7a62b8), scale: 1.65, bar: 2.2 },
   shell: { body: shell(), scale: 1.6, bar: 2.35 },
   hive: { body: hive(), wings: 1.35, hover: 0.4, scale: 1.65, bar: 2.5 },

@@ -8,11 +8,13 @@ import {
 import { Battle, type BattleEvent, type UpgradeKind } from './battle';
 import { botThink } from './bot';
 import {
-  ATK_MAX, ATK_STEP, CARD_TIERS, CARD_TIME, DIFFS, ENEMIES, type EnemyKind, FAMS, type Fam, GRADES, ODDS_MAX, ODDS_TABLE, PARTY_NEED,
-  PARTY_TIME, REROLL_COST, SELL_SUGAR, SETS, SET_NEED, SKILL_MAX, SKILLS, SLOTS, WAVES, WAVE_TIME, cardById, giftSugar, waveBoss, waveKinds,
+  ATK_MAX, ATK_STEP, ATTACK_COST, ATTACK_KINDS, CARD_TIERS, CARD_TIME, DIFFS, ENEMIES, type EnemyKind, FAMS, type Fam, GRADES, ODDS_MAX, ODDS_TABLE, PARTY_NEED,
+  PARTY_TIME, REROLL_COST, SELL_SUGAR, SETS, SET_NEED, SKILL_MAX, SKILLS, SLOTS, VS, WAVES, WAVE_TIME, cardById, giftSugar,
+  isLuckyWave, waveBoss, waveKinds,
 } from './data';
 import { $, app, banner, fmt, hex, icon, pct, pulse, setText, setWidth, updateBanner } from './dom';
 import { hostStart, net, openFriend, wireFriend } from './friend';
+import { readAtk } from './net';
 import { confirmBox, openOdds, pics, refreshPortraits, renderDiffs, seeFairy, setText2, syncGems, wireMenus } from './menus';
 import * as Meta from './meta';
 import { save } from './meta';
@@ -52,7 +54,8 @@ let speed = (() => {
     return 1;
   }
 })();
-let oppSentSeen = 0, oppLeftT = -1, oppEmo = 0, forfeitWin = false;
+let atkSeen: number[] = [], fallT = 0, oppLow = false, meLow = false; // versus
+let oppLeftT = -1, oppEmo = 0, forfeitWin = false;
 let recvPending = 0, recvShownAt = -99;
 const skillFloatT = [0, 0, 0, 0];
 const versusLike = () => mode !== 'solo';
@@ -65,7 +68,9 @@ function newGame(m: Mode = mode, seedIn?: number) {
   const seed = seedIn ?? (Number(params.get('seed')) || Math.floor(Math.random() * 1e9));
   b = new Battle({ seed, hpMul: DIFFS[diff].hp, bonusSugar: Number(params.get('sugar')) || 0, versus: versusLike() });
   ai = m === 'vs' ? new Battle({ seed: seed + 7777, versus: true }) : null;
-  aiThink = acc = slowmo = comboN = comboT = idleT = settledWave = oppSentSeen = recvPending = 0;
+  aiThink = acc = slowmo = comboN = comboT = idleT = settledWave = recvPending = fallT = 0;
+  atkSeen = [];
+  oppLow = meLow = false;
   oppLeftT = -1;
   oppEmo = net.opp?.emoN ?? 0;
   recvShownAt = -99;
@@ -85,8 +90,9 @@ function newGame(m: Mode = mode, seedIn?: number) {
   showScene('play');
   setMood('day');
   setTune('battle');
-  banner(versusLike() ? `VS ${oppName()}` : 'WAVE 1', 'wave', versusLike() ? '많이 잡을수록 상대가 힘들어져요' : DIFFS[diff].name);
+  banner(versusLike() ? `VS ${oppName()}` : 'WAVE 1', 'wave', versusLike() ? '끝까지 버티는 사람이 이겨요' : DIFFS[diff].name);
   sfx.wave();
+  if (versusLike()) versusTips();
   if (m === 'solo' && !save.tutorial && !params.has('notut')) startTutorial();
   else endTutorial(false);
   Object.assign(window, { __b: b, __ai: ai });
@@ -152,7 +158,9 @@ function handle(e: BattleEvent) {
         if (slot < 0) return;
         spawnUnit(slot, e.fam, e.grade, 'merge');
         const gc = GRADES[e.grade].color, at = to.clone().setY(0.6);
-        shock(to, gc, 1.4 + e.grade * 0.35);
+        // duels merge in quick chains: keep the rings small so the board stays readable
+        const calm = versusLike();
+        shock(to, gc, calm ? 1 : 1.4 + e.grade * 0.35);
         burst(at, 22 + e.grade * 12, [gc, 0xffffff, fxColor(e.fam), fxColor(e.fam, 1)], 3 + e.grade * 0.6, 0.075);
         sfx.merge(combo);
         vibrate(e.grade >= 3 ? [20, 40, 60] : 18);
@@ -162,7 +170,7 @@ function handle(e: BattleEvent) {
         else if (e.topping) floatText(at.clone().setY(1.5), `${FAMS[e.fam].name} 토핑!`, 'tag', true);
         if (e.grade >= 2) reveal(e.grade);
         if (e.grade >= 3) {
-          for (let i = 0; i < 3; i++) later(i * 0.12, () => shock(to, gc, 3 + i * 1.4, 0.7));
+          if (!calm) for (let i = 0; i < 3; i++) later(i * 0.12, () => shock(to, gc, 3 + i * 1.4, 0.7));
           burst(at, 90, [gc, 0xffffff, 0xff8fab, 0x7fe0c4, 0x58b4ff], 6, 0.09, 7, 1.1, 5);
           addShake(0.3);
           if (mode === 'solo') slowmo = e.grade === 4 ? 0.55 : 0.3;
@@ -349,19 +357,64 @@ function handle(e: BattleEvent) {
       renderUnitBar();
       break;
     }
+    case 'attack': {
+      pulse($('vsSent'), 'pulse');
+      const from = e.slot >= 0 ? slotW(e.slot).setY(0.8) : new THREE.Vector3(0, 0.6, 0);
+      fly(e.king ? 'king' : e.kind, from, $('vsPanel'), Math.min(6, e.n + (e.king ? 1 : 0)));
+      if (e.why === 'kill') break;
+      const n = e.n + (e.king ? 1 : 0), big = e.king || n >= 5;
+      const say = e.king ? '왕개미 대장 출동!' : e.why === 'combo' ? `${e.combo}콤보 공격! ${n}마리` : e.why === 'clear' ? `싹쓸이 공격! ${n}마리` : `공격! ${n}마리`;
+      floatText(from.clone().setY(2.3), say, big ? 'atk big' : 'atk', true);
+      sfx.coin(big ? 5 : 3);
+      if (big) vibrate([15, 25, 40]);
+      break;
+    }
+    case 'incoming':
+      pulse($('raid'), 'in');
+      sfx.warn();
+      if (e.king || e.n >= 6) vibrate([30, 40, 30]);
+      if (save.vsWins + save.vsLosses < 5) coachTip('공격이 와요! 지금 합성하면 막을 수 있어요', null, 3.5);
+      break;
+    case 'blocked':
+      floatText(new THREE.Vector3(-1.6, 0.9, -2.6), e.left ? `${e.n}마리 막았다!` : '전부 막았다!', 'block', true);
+      sfx.shield();
+      break;
     case 'received':
       // calm feedback: pulse the counter, and announce batches at most every 4 s
       recvPending += e.n;
       pulse($('vsRecv'), 'pulse');
       if (t - recvShownAt > 4) flushRecv();
       break;
+    case 'rage':
+      later(1.3, () => running && banner(`공격 ${e.mul}배!`, 'party', '이제부터 모든 공격이 세져요'));
+      break;
+    case 'escape':
+      floatText(toW(e.x, e.y, 1), '황금 개미가 도망갔어요', 'warn', true);
+      break;
+    case 'lucky': {
+      const at = toW(e.x, e.y, 0.6);
+      burst(at, 60, [0xffd65c, 0xfff3b0, 0xffffff], 5, 0.09, 7, 1, 4);
+      const [title, sub] = e.sugar ? ['설탕 대박!', `설탕 +${e.sugar}`]
+        : e.prize === 'attack' ? ['대공격!', '한꺼번에 몰려가요'] : e.prize === 'topping' ? ['토핑 대박!', '토핑 3개를 받았어요']
+          : ['요정이 쑥쑥!', `${FAMS[e.fam].name} 요정이 ${e.grade + 1}단계로 자랐어요`];
+      banner(title, 'g3', sub);
+      if (e.slot >= 0) {
+        if (selected === e.slot) select(-1);
+        spawnUnit(e.slot, e.fam, e.grade, 'merge');
+        seeFairy(e.fam, e.grade);
+        shock(slotW(e.slot), GRADES[e.grade].color, 2.6, 0.6);
+      }
+      sfx.reveal(3);
+      confetti(50);
+      break;
+    }
     case 'end':
       if (!running) break;
       if (mode === 'pvp') {
-        // clearing all 30 waves wins outright; being overrun loses
-        net.set({ st: 'over', cleared: e.won, wave: b.wave, kills: b.stats.kills });
-        endVersus(e.won);
-      } else if (mode === 'vs') endVersus(e.won ? b.stats.kills >= (ai?.stats.kills ?? 0) : false);
+        // tell the other side when we fell; pvpTick settles it, in case both fell at the same moment
+        net.set({ st: 'over', t: clockOf(b), wave: b.wave, kills: b.stats.kills });
+        void net.push(true);
+      } else if (mode === 'vs') endVersus(false);
       else endSolo(e.won);
       break;
   }
@@ -384,15 +437,15 @@ function onWave(n: number, boss: EnemyKind | null) {
     banner('보스 등장!', 'boss', ENEMIES[boss].name);
     sfx.boss();
   } else if (n > 1) {
-    banner(`WAVE ${n}`, 'wave', n === WAVES ? '마지막 웨이브!' : '');
+    banner(`WAVE ${n}`, 'wave', versusLike() ? (isLuckyWave(n) ? '황금 개미를 잡아라!' : '') : n === WAVES ? '마지막 웨이브!' : '');
     sfx.wave();
   }
   setTune(boss ? 'boss' : 'battle');
-  const kinds = [...(boss ? [boss] : []), ...waveKinds(n)];
+  const kinds = [...(boss ? [boss] : []), ...waveKinds(n), ...(versusLike() && isLuckyWave(n) ? ['lucky' as const] : [])];
   const fresh = kinds.filter((k) => !save.seenEnemy.includes(k));
   for (const k of fresh) save.seenEnemy.push(k);
   if (fresh.length && n > 1) introduce(fresh[0]);
-  const nb = waveBoss(n + 1), last = n >= WAVES && !b?.endless;
+  const nb = waveBoss(n + 1), last = n >= WAVES && !b?.endless && !versusLike();
   $('next').innerHTML = last ? '' : `<span>다음</span>${[...(nb ? [nb] : []), ...waveKinds(n + 1)].map((k) => `<img class="${ENEMIES[k].boss ? 'bossy' : ''}" src="${enemyPortrait(k)}" alt="${ENEMIES[k].name}">`).join('')}`;
 }
 /** First meeting with an enemy: a short non-blocking card with how to beat it. */
@@ -400,6 +453,7 @@ let introSeq = 0;
 function introduce(k: EnemyKind) {
   const el = $('intro'), my = ++introSeq;
   el.innerHTML = `<img src="${enemyPortrait(k)}" alt=""><div><small>${ENEMIES[k].boss ? '새로운 보스' : '새로운 적'}</small><b>${ENEMIES[k].name}</b><p>${ENEMIES[k].desc}<br>${ENEMIES[k].tip}</p></div>`;
+  if (versusLike()) $('coach').hidden = true; // same spot in a duel
   el.hidden = false;
   pulse(el, 'in');
   setTimeout(() => my === introSeq && (el.hidden = true), 5200);
@@ -457,14 +511,33 @@ function tipFor(bt: Battle) {
   if (lastBoss && bt.enemies.some((e) => e.boss)) return `${ENEMIES[lastBoss].name}: ${ENEMIES[lastBoss].tip}`;
   return '보스가 나올 때까지 파티 타임을 아껴 보세요';
 }
+const clockOf = (bt: Battle) => Math.floor(bt.time * 10);
+const rateOf = () => (mode === 'pvp' ? PVP_SPEED : speed);
+/** One concrete suggestion for the next match. */
+function versusTip(bt: Battle) {
+  if (!bt.setLv.includes(2)) return `같은 종류 ${SET_NEED[1]}마리를 모으면 공격이 ${VS.setBonus}배가 돼요`;
+  if (bt.received > 10 && bt.blocked < bt.received * 0.3) return '공격 예고가 뜨면 바로 합성해서 막아 보세요';
+  if (bt.bigHit < 6) return '짝을 모아 두었다가 연달아 합성하면 큰 공격이 돼요';
+  if (bt.atkLv < 4) return '남는 설탕은 전체 공격력 강화에 써 보세요';
+  return '황금 개미를 꼭 잡아 보세요. 한 방에 뒤집을 수 있어요';
+}
+/** The first few matches explain the rules while playing. */
+function versusTips() {
+  if (save.vsWins + save.vsLosses >= 3) return;
+  const bt = b, say = (at: number, text: string) => later(at, () => b === bt && running && !b?.offer && coachTip(text, null, 4.5));
+  say(2.5, '3단계 이상을 만들면 상대에게 공격이 날아가요');
+  say(11, '짝을 모아 두었다가 연달아 합성하면<br>콤보로 더 큰 공격이 돼요');
+  say(22, '가장 많이 모은 요정에 따라<br>보내는 적의 종류가 달라져요');
+}
 function endVersus(won: boolean) {
   if (!running || !b) return;
-  const bt = b, st = bt.stats, oppWave = mode === 'pvp' ? net.opp?.wave ?? '-' : ai?.wave ?? 0, name = oppName();
+  const bt = b, st = bt.stats, name = oppName();
   running = false;
   bt.over = true;
   if (ai) ai.over = true;
   if (mode === 'pvp') {
-    net.set({ st: 'over', wave: bt.wave, kills: st.kills, sent: bt.sent });
+    // the winner's clock is always later, so both sides agree
+    net.set({ st: 'over', wave: bt.wave, kills: st.kills, t: Math.max(clockOf(bt), won ? (net.opp?.t ?? 0) + 1 : 0) });
     void net.push(true);
   }
   const gems = Meta.gemsForVersus(won);
@@ -483,9 +556,10 @@ function endVersus(won: boolean) {
   later(1.3, () => {
     if (b !== bt || running) return;
     $('overTitle').textContent = won ? '대결 승리!' : '대결 패배…';
-    $('overSub').textContent = `나 웨이브 ${bt.wave} · ${name} 웨이브 ${oppWave}`;
-    $('overScore').innerHTML = `<b>${fmt(bt.sent)}</b><span>보냄</span><i></i><b>${fmt(bt.received)}</b><span>받음</span>`;
-    $('overHint').textContent = forfeitWin ? '상대가 대결을 떠나서 승리했어요' : won ? '많이 처치할수록 상대에게 개미가 더 몰려가요' : '빠르게 합성해서 처치 수를 늘려 보세요';
+    const secs = Math.floor(bt.time / rateOf());
+    $('overSub').textContent = `${name} 상대로 ${Math.floor(secs / 60)}분 ${secs % 60}초 · 웨이브 ${bt.wave}`;
+    $('overScore').innerHTML = `<b>${fmt(bt.sent)}</b><span>보냄</span><i></i><b>${fmt(bt.blocked)}</b><span>막음</span>`;
+    $('overHint').textContent = forfeitWin ? '상대가 대결을 떠나서 승리했어요' : won ? `가장 큰 공격: ${bt.bigHit >= 10 ? '왕개미 대장' : `한 번에 ${bt.bigHit}마리`}` : versusTip(bt);
     showOver(gems, false);
   });
 }
@@ -838,7 +912,7 @@ function updateHud() {
   setText('sugar', fmt(b.sugar));
   setText('cost', b.nextFree ? '무료' : String(b.cost));
   $('summon').classList.toggle('poor', b.sugar < b.cost || b.freeSlots === 0);
-  setText('waveT', b.endless ? `무한 ${b.wave}` : `WAVE ${b.wave}/${WAVES}`);
+  setText('waveT', b.versus ? `WAVE ${b.wave}` : b.endless ? `무한 ${b.wave}` : `WAVE ${b.wave}/${WAVES}`);
   setWidth('waveBar', b.waveT / WAVE_TIME);
   const call = b.canCallNext && running;
   $('waveBtn').classList.toggle('call', call);
@@ -849,12 +923,13 @@ function updateHud() {
   $('gauge').classList.toggle('danger', pr >= b.limit * 0.7);
   setText('gTxt', `${pr} / ${b.limit}`);
   setText('power', fmt(b.power));
-  const op = mode === 'vs' && ai ? { wave: ai.wave, pr: ai.pressure, max: ai.limit } : mode === 'pvp' && net.opp ? { ...net.opp, max: 40 } : null;
+  const op = mode === 'vs' && ai ? { wave: ai.wave, pr: ai.pressure, max: ai.limit } : mode === 'pvp' && net.opp ? { ...net.opp, max: net.opp.lim } : null;
   if (op) {
-    setText('vsWave', `W${op.wave}`);
+    setText('vsWave', `${op.wave}`);
     setWidth('vsBar', op.pr / op.max);
     setText('vsSent', fmt(b.sent));
     setText('vsRecv', fmt(b.received));
+    updateRaid(op.pr / op.max);
   }
   syncUpAfford();
   const boss = b.enemies.find((e) => e.alive && e.boss);
@@ -929,6 +1004,7 @@ const tut = { on: false, step: 0, t: 0, a: 11, z: 13 };
 let coachT = 0;
 /** Point at something with a speech bubble. Never blocks input. */
 function coachTip(text: string, at: HTMLElement | null, secs: number) {
+  if (versusLike() && running && !$('intro').hidden) return; // the new-enemy card uses that spot
   $('coachMsg').innerHTML = text;
   $('coach').hidden = false;
   coachT = secs;
@@ -990,26 +1066,82 @@ function updateTutorial(dt: number) {
 }
 const tutorialHold = () => tut.on && tut.step < 2;
 
-// ----------------------------------------------------------------------------- friend battle and AI
-function pvpTick(dt: number) {
-  const bt = b!;
-  if (bt.outgoing > 0) {
-    sentPulse(bt.outgoing);
-    bt.outgoing = 0;
+// ----------------------------------------------------------------------------- versus HUD
+/** Little portraits hop from the board to the opponent's panel. */
+function fly(kind: EnemyKind, from: THREE.Vector3, to: HTMLElement, n: number) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const s = screenOf(from), r = to.getBoundingClientRect(), a = app.getBoundingClientRect();
+  const x1 = ((r.left + r.width / 2 - a.left) / a.width) * 100, y1 = ((r.top + r.height / 2 - a.top) / a.height) * 100;
+  for (let i = 0; i < n; i++) {
+    const el = Object.assign(document.createElement('img'), { src: enemyPortrait(kind), className: `fly${kind === 'king' && !i ? ' big' : ''}`, alt: '' });
+    $('fx').appendChild(el);
+    const mx = (s.x + x1) / 2 + (i % 2 ? 7 : -9), my = Math.min(s.y, y1) - 3 - i * 1.5;
+    el.animate(
+      [{ left: `${s.x}%`, top: `${s.y}%`, scale: 0.4 }, { left: `${mx}%`, top: `${my}%`, scale: 1.15, offset: 0.55 }, { left: `${x1}%`, top: `${y1}%`, scale: 0.5 }],
+      { duration: 620, delay: i * 70, easing: 'cubic-bezier(.4, .1, .6, 1)', fill: 'both' },
+    ).onfinish = () => el.remove();
   }
-  net.set({ wave: bt.wave, pr: bt.pressure, kills: bt.stats.kills, sent: bt.sent });
-  const o = net.opp;
-  if (o && o.gid === net.me.gid) {
-    oppLeftT = -1;
-    if (o.sent > oppSentSeen) {
-      bt.receive(o.sent - oppSentSeen);
-      oppSentSeen = o.sent;
+}
+let kindShown = '', raidShown = '';
+function updateRaid(oppShare: number) {
+  const bt = b!, inc = bt.incoming;
+  // what is about to land, and how full it will make the case
+  const room = inc.reduce((n, a) => n + ENEMIES[ATTACK_KINDS[a.k]].weight, 0);
+  const el = $('raid');
+  if (el.hidden === inc.length > 0) el.hidden = !inc.length;
+  $('next').classList.toggle('off', inc.length > 0);
+  setWidth('gWarn', inc.length ? Math.min(1, (bt.pressure + room) / bt.limit) : 0);
+  if (inc.length) {
+    const by = ATTACK_KINDS.map((_, k) => inc.filter((a) => a.k === k).length);
+    const key = by.join('.');
+    if (key !== raidShown) {
+      raidShown = key;
+      const kinds = by.flatMap((n, k) => (n ? [k] : [])).sort((x, y) => ATTACK_COST[y] - ATTACK_COST[x] || by[y] - by[x]);
+      $('raidWho').innerHTML = `${kinds.slice(0, 2).map((k) => `<img src="${enemyPortrait(ATTACK_KINDS[k])}" alt="${ENEMIES[ATTACK_KINDS[k]].name}">`).join('')}&nbsp;${inc.length}마리`;
     }
+    setText('raidT', `${Math.max(0, inc[0].t / rateOf()).toFixed(1)}초`);
+  } else raidShown = '';
+  const kind = ATTACK_KINDS[bt.attackKind];
+  if (kind !== kindShown) {
+    kindShown = kind;
+    ($('vsKind') as HTMLImageElement).src = enemyPortrait(kind);
+    $('vsKind').title = `지금 보내는 적: ${ENEMIES[kind].name}`;
+  }
+  // turning points: say it once, and again only after things calmed down
+  const low = oppShare >= VS.crisisAt;
+  $('vsPanel').classList.toggle('danger', low);
+  if (low && !oppLow) floatText(new THREE.Vector3(2.6, 0.6, -2.4), '상대 위기! 몰아쳐요', 'atk', true);
+  oppLow = low || (oppLow && oppShare > 0.5);
+  if (bt.crisis && !meLow) floatText(new THREE.Vector3(0, 0.8, -1), `역전 찬스! 공격 ${VS.crisis}배`, 'atk big', true);
+  meLow = bt.crisis || (meLow && bt.pressure > bt.limit * 0.5);
+}
+
+// ----------------------------------------------------------------------------- friend battle and AI
+/** The part of the opponent's running totals that has not been delivered yet. */
+function takeNew(total: readonly number[]) {
+  const d = total.map((n, k) => Math.max(0, n - (atkSeen[k] ?? 0)));
+  atkSeen = total.map((n, k) => Math.max(n, atkSeen[k] ?? 0));
+  return d;
+}
+function pvpTick(dt: number) {
+  const bt = b!, o = net.opp, here = !!o && o.gid === net.me.gid;
+  if (bt.over) {
+    // I fell. If the opponent fell in the same moment, whoever held out longer wins.
+    if (here && o.st === 'over') return endVersus(net.me.t > o.t || (net.me.t === o.t && (net.me.kills > o.kills || (net.me.kills === o.kills && net.me.host))));
+    fallT += dt;
+    if (fallT > 1.2) endVersus(false);
+    return;
+  }
+  net.set({ wave: bt.wave, pr: bt.pressure, lim: bt.limit, kills: bt.stats.kills, atk: bt.atk.join('.'), t: clockOf(bt) });
+  if (here) {
+    oppLeftT = -1;
+    const hit = takeNew(readAtk(o.atk));
+    if (o.st === 'play') bt.receive(hit);
     if (o.emoN !== oppEmo) {
       oppEmo = o.emoN;
       sayEmote(o.emo);
     }
-    if (o.st === 'over') endVersus(!o.cleared);
+    if (o.st === 'over') endVersus(true);
     else if (o.st === 'lobby') {
       forfeitWin = true;
       endVersus(true);
@@ -1023,29 +1155,24 @@ function pvpTick(dt: number) {
     endVersus(true);
   }
 }
-function sentPulse(n: number) {
-  pulse($('vsSent'), 'pulse');
-  floatText(new THREE.Vector3(3, 0.6, -2.9), `+${n} 보냄`, 'sent', true);
-}
+let aiGiven: number[] = [];
 function aiTick(steps: number, dt: number) {
   if (!ai || !b) return;
+  if (!ai.sent && !b.sent) aiGiven = [];
   for (let k = 0; k < steps && !ai.over; k++) ai.step(STEP);
   aiThink -= dt;
   if (aiThink <= 0) {
-    aiThink = 0.7;
+    aiThink = 0.9;
     botThink(ai);
   }
   ai.drain();
-  if (b.outgoing > 0) {
-    ai.receive(b.outgoing);
-    sentPulse(b.outgoing);
-    b.outgoing = 0;
+  const mine = b.atk.map((n, k) => n - (aiGiven[k] ?? 0));
+  if (mine.some((n) => n > 0)) {
+    ai.receive(mine);
+    aiGiven = [...b.atk];
   }
-  if (ai.outgoing > 0) {
-    b.receive(ai.outgoing);
-    ai.outgoing = 0;
-  }
-  if (ai.over && running) endVersus(!ai.won || b.stats.kills >= ai.stats.kills);
+  b.receive(takeNew(ai.atk));
+  if (ai.over && running && !b.over) endVersus(true);
 }
 
 // ----------------------------------------------------------------------------- loop

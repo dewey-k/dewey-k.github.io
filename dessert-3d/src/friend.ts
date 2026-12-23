@@ -16,10 +16,10 @@ try {
 let start: (seed: number) => void = () => {};
 
 function begin(gid: string, seed: number) {
-  net.set({ gid, seed, st: 'play', sent: 0, cleared: false, wave: 1, pr: 0, kills: 0 });
+  net.set({ gid, seed, st: 'play', atk: '', lim: 40, t: 0, wave: 1, pr: 0, kills: 0 });
   void net.push(true);
   unlockAudio();
-  start(seed);
+  start(net.me.host ? seed : seed + 7777); // same waves for both, but each has their own luck
 }
 export function hostStart() {
   if (net.me.host && net.opp) begin(Math.random().toString(36).slice(2, 10), Math.floor(Math.random() * 1e6));
@@ -69,7 +69,7 @@ function render() {
   $('fOppRole').textContent = o ? (o.st === 'play' ? '게임 중' : o.host ? '방장' : '입장 완료') : '코드를 알려 주세요';
   $('fTip').innerHTML = net.stale && !o
     ? '상대방이 예전 버전으로 접속했어요.<br><em>상대방 화면을 새로고침</em>하고 다시 들어와 주세요.'
-    : '적을 4마리 잡을 때마다 상대에게 1마리가 넘어가요.<br>둘 다 같은 속도(×1.5)로 진행되고, 먼저 털리면 패배!';
+    : '<b>끝까지 버티는 사람이 이겨요!</b><br>높은 단계를 만들거나 연달아 합성하면 공격이 날아가요.<br>공격이 올 때 합성하면 막을 수 있어요.';
   const sb = $('fStart') as HTMLButtonElement;
   sb.disabled = !net.me.host || !o;
   sb.textContent = !net.me.host ? '방장이 시작하면 바로 시작돼요' : o ? '대결 시작!' : '상대를 기다리는 중';

@@ -830,3 +830,33 @@ caption { font-size: 3.8cqw; color: #9a7a68; text-align: left; padding: 0 2cqw 0
 .wave > b { font-size: 5.2cqw; letter-spacing: 0; }
 .cos-img.chocolate { background: conic-gradient(from 90deg at 0.9cqw 0.9cqw, #cfa486 90deg, #936449 0) 0 0 / 5cqw 5cqw; }
 .cos-img.starnight { background: radial-gradient(circle, #fff0b0 0.8cqw, transparent 0.9cqw) 0 0 / 6cqw 6cqw, radial-gradient(circle, #fff 0.4cqw, transparent 0.5cqw) 3cqw 3cqw / 6cqw 6cqw, #9b8edc; }
+
+/* ---------- v6: attacks in versus ---------- */
+.g-bar { position: relative; }
+.g-bar i { position: relative; z-index: 1; }
+.g-bar u { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(115deg, #ff9daa 0 1.6cqw, #ffd0d6 1.6cqw 3.2cqw); transition: width 0.25s; }
+.next.off { display: none; }
+.raid {
+  display: flex; align-items: center; gap: 1.6cqw; height: 8.6cqw; padding: 0 2.6cqw; font-size: 4.2cqw; white-space: nowrap;
+  color: #a8233f; background: #ffe3e6; border: 0.6cqw solid #e0566f; border-radius: 99px;
+}
+.raid[hidden] { display: none; }
+.raid b { font-weight: 400; }
+.raid em { font-style: normal; min-width: 9cqw; text-align: right; font-variant-numeric: tabular-nums; }
+.raid span { display: flex; align-items: center; }
+.raid img { width: 7.6cqw; height: 7.6cqw; margin: -1cqw -0.4cqw -1cqw 0; }
+.raid.in { animation: bump 0.5s cubic-bezier(.3, 1.6, .5, 1); }
+.vs-io .out { display: flex; align-items: center; gap: 0.8cqw; }
+.vs-io img { width: 5.6cqw; height: 5.6cqw; margin: -1cqw 0 -1cqw -1cqw; }
+.vs-panel.danger { background: #ffe3e6; border-color: #e0566f; }
+.float.atk { color: #ffe27a; font-size: 5.8cqw; --stroke: 1.1cqw; animation-duration: 1.3s; }
+.float.atk.big { font-size: 8cqw; --stroke: 1.4cqw; animation-duration: 1.7s; }
+.float.block { color: #b8f4ff; font-size: 6.4cqw; --stroke: 1.1cqw; animation-duration: 1.3s; }
+.fly { position: absolute; width: 11cqw; height: 11cqw; translate: -50% -50%; pointer-events: none; }
+.fly.big { width: 19cqw; height: 19cqw; }
+.f-tip b { font-weight: 400; color: #c2304f; }
+@media (prefers-reduced-motion: reduce) { .raid.in { animation: none; } }
+/* tips sit under the board in a duel, clear of the opponent and the attack warning */
+#app.vs .bubble { top: auto; bottom: 54cqw; font-size: 4.6cqw; padding: 2cqw 4cqw 2.4cqw; }
+#app.pvp .vs-emo { left: auto; right: 3cqw; bottom: -4.4cqw; transform: none; border-radius: 1cqw 99px 99px 99px; }
+#app.vs .intro { top: auto; bottom: 52.5cqw; }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Battle } from '../src/battle';
 import { botThink } from '../src/bot';
-import { CARDS, CARD_ODDS, CARD_TIME, ENEMIES, ODDS_TABLE, PARTY_NEED, SELL_SUGAR, SLOTS, WAVES, WAVE_TIME, isCardWave, waveBoss, waveKinds, type Fam } from '../src/data';
+import { ATTACK_KINDS, CARDS, CARD_ODDS, CARD_TIME, ENEMIES, ODDS_TABLE, PARTY_NEED, SELL_SUGAR, SLOTS, VS, WAVES, WAVE_TIME, isCardWave, waveBoss, waveKinds, type Fam } from '../src/data';
 
 const STEP = 1 / 60;
 const run = (b: Battle, secs: number) => { for (let i = 0; i < secs * 60 && !b.over; i++) b.step(STEP); };
@@ -112,16 +112,80 @@ const tests: Record<string, () => void> = {
     assert.ok(b.over && b.won);
     assert.ok(b.drain().some((e) => e.t === 'end' && !e.won));
   },
-  'versus: kills are sent and received ants show up'() {
+  'versus: high grades and combos attack, plain summons do not'() {
+    const b = new Battle({ seed: 4, versus: true }), hits = () => b.drain().filter((e) => e.t === 'attack');
+    b.wave = 20;
+    put(b, 0, 0, 0); put(b, 1, 0, 0);
+    b.merge(0, 1);
+    assert.equal(hits().length, 0);
+    put(b, 2, 1, 2); put(b, 3, 1, 2);
+    b.merge(2, 3);
+    assert.ok(b.sent > 0 && hits().length === 1);
+    const one = new Battle({ seed: 4, versus: true }), many = new Battle({ seed: 4, versus: true });
+    for (const [q, wait] of [[one, 4], [many, 0]] as const) {
+      q.wave = 20; (q as any).queue = [];
+      for (let i = 0; i < 12; i++) put(q, i, (i >> 1) % 4 as Fam, 0);
+      for (let i = 0; i < 12; i += 2) { q.merge(i, i + 1); run(q, wait); }
+    }
+    assert.ok(many.sent > one.sent * 1.5, `${many.sent} vs ${one.sent}`);
+  },
+  'versus: a mythic sends a captain, and the set decides who else goes'() {
     const b = new Battle({ seed: 4, versus: true });
-    b.sugar = 5000;
-    for (let i = 0; i < 40; i++) { run(b, 1); botThink(b); }
-    assert.ok(b.sent > 0 && b.outgoing === b.sent);
-    const q = new Battle({ seed: 4, versus: true });
-    q.receive(5);
-    assert.equal(q.received, 5);
-    run(q, 6);
-    assert.ok(q.pressure > new Battle({ seed: 4, versus: true }).pressure);
+    b.wave = 30;
+    for (let i = 0; i < 3; i++) put(b, 10 + i, 1, 0);
+    put(b, 0, 1, 3); put(b, 1, 1, 3); b.toppings[1] = 1; b.arm(1);
+    b.merge(0, 1);
+    assert.equal(b.atk[ATTACK_KINDS.indexOf('king')], 1);
+    assert.equal(b.attackKind, ATTACK_KINDS.indexOf('runner'));
+  },
+  'versus: attacks warn first, land later, and can be blocked'() {
+    const make = () => { const q = new Battle({ seed: 4, versus: true }); (q as any).queue = []; q.wave = 20; (q as any).clearedWave = 99; return q; };
+    const q = make();
+    q.receive([3, 0, 1, 0, 0, 0]);
+    run(q, VS.delay - 0.5);
+    assert.deepEqual([q.received, q.incoming.length], [0, 4]);
+    run(q, 2);
+    assert.deepEqual([q.received, q.incoming.length], [4, 0]);
+    assert.ok(q.enemies.every((e) => e.sent));
+    const w = make();
+    w.receive([2, 0, 0, 0, 0, 0]);
+    put(w, 0, 0, 2); put(w, 1, 0, 2);
+    w.merge(0, 1);
+    assert.equal(w.blocked, 2);
+    assert.equal(w.incoming.length, 0);
+    q.receive([NaN, -5, 0, 0, 0, 0, 7, 7] as number[]);
+    assert.equal(q.incoming.length, 0, 'odd input is ignored');
+  },
+  'versus never ends by itself: no last wave, only a full case'() {
+    const b = new Battle({ seed: 4, versus: true });
+    b.mods.limit = 1e9;
+    for (let i = 0; i < 60 * WAVE_TIME * (WAVES + 6); i++) { b.step(STEP); if (i % 600 === 0) b.enemies = []; }
+    assert.ok(!b.over && b.wave > WAVES + 4);
+    b.mods.limit = 0; for (let i = 0; i < 60; i++) (b as any).spawn('ant', i * 20);
+    run(b, 1);
+    assert.ok(b.over && !b.won);
+  },
+  'golden ant: every prize works, and it runs away'() {
+    const seen = new Set<string>();
+    for (let s = 1; s < 60; s++) {
+      const b = new Battle({ seed: s, versus: true });
+      put(b, 0, 0, 1);
+      const e = (b as any).spawn('lucky', 0);
+      (b as any).kill(e, { fam: 0, target: 0 });
+      for (const x of b.drain()) if (x.t === 'lucky') seen.add(x.prize);
+    }
+    assert.equal(seen.size, 4);
+    const b = new Battle({ seed: 2, versus: true });
+    (b as any).queue = []; (b as any).spawn('lucky', 0);
+    run(b, 45);
+    assert.ok(b.drain().some((e) => e.t === 'escape'));
+    assert.ok(!b.enemies.some((e) => e.kind === 'lucky' && e.d > 6000));
+  },
+  'solo never sees attacks or golden ants'() {
+    const b = new Battle({ seed: 9 });
+    for (let i = 0; i < 80 && !b.over; i++) { run(b, 1); botThink(b); }
+    assert.equal(b.sent, 0);
+    assert.ok(!b.drain().some((e) => e.t === 'attack' || e.t === 'rage' || (e.t === 'kill' && e.kind === 'lucky')));
   },
   'every wave has known enemies; every boss acts without breaking'() {
     for (let n = 1; n <= 60; n++) for (const k of [...waveKinds(n), ...(waveBoss(n) ? [waveBoss(n)!] : [])]) assert.ok(ENEMIES[k], `wave ${n} ${k}`);

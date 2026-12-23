@@ -1,9 +1,9 @@
 // Friend battle networking.
 //
 // Each player runs their own Battle locally. Players only share *absolute* state
-// (cumulative ants sent, wave, pressure, phase), so dropped or repeated updates never
+// (cumulative attackers sent by kind, wave, pressure, phase), so dropped or repeated updates never
 // desync anything: the receiver takes the difference of the opponent's cumulative
-// `sent` counter for the current game id.
+// `atk` counters for the current game id.
 //
 // Two carriers behind one RoomLike shape: the artifact runtime's `room` capability
 // (state travels as presence), and Supabase Realtime on the public site (presence for
@@ -12,7 +12,7 @@
 export type Phase = 'lobby' | 'play' | 'over';
 
 export interface PeerState {
-  v: 2; // rules version: players on different builds must not be paired
+  v: 3; // rules version: players on different builds must not be paired
   code: string; // room code, also used to filter peers when named rooms are unavailable
   nick: string;
   host: boolean;
@@ -22,8 +22,9 @@ export interface PeerState {
   wave: number;
   pr: number;
   kills: number;
-  sent: number; // cumulative ants sent during game `gid`
-  cleared: boolean;
+  atk: string; // attackers sent during game `gid`, one running total per ATTACK_KINDS, joined by dots
+  lim: number; // how much their display case holds
+  t: number; // battle clock in 1/10 s: decides who fell first if both fall at once
   emo: number; // last emote and a counter, so repeats are noticed
   emoN: number;
 }
@@ -58,21 +59,22 @@ const str = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u
 
 /** Read another page's presence defensively: it is untrusted input. */
 function parse(p: Readonly<Record<string, unknown>>): PeerState | null {
-  if (!p || p.v !== 2) return null;
+  if (!p || p.v !== 3) return null;
   const st = p.st === 'play' || p.st === 'over' ? p.st : 'lobby';
   return {
-    v: 2,
+    v: 3,
     code: cleanCode(str(p.code, 8)),
     nick: str(p.nick, 10) || '친구',
     host: p.host === true,
     gid: str(p.gid, 16),
     seed: num(p.seed, 1e9),
     st,
-    wave: num(p.wave, 99),
+    wave: num(p.wave, 9999),
     pr: num(p.pr, 999),
     kills: num(p.kills, 1e7),
-    sent: num(p.sent, 1e6),
-    cleared: p.cleared === true,
+    atk: str(p.atk, 60).replace(/[^\d.]/g, ''),
+    lim: num(p.lim, 999) || 40,
+    t: num(p.t, 1e7),
     emo: num(p.emo, 9),
     emoN: num(p.emoN, 1e6),
   };
@@ -181,7 +183,7 @@ export class FriendNet {
   private unsub: (() => void) | null = null;
   private pushT = 0;
   private dirty = false;
-  me: PeerState = { v: 2, code: '', nick: '', host: false, gid: '', seed: 0, st: 'lobby', wave: 0, pr: 0, kills: 0, sent: 0, cleared: false, emo: 0, emoN: 0 };
+  me: PeerState = { v: 3, code: '', nick: '', host: false, gid: '', seed: 0, st: 'lobby', wave: 0, pr: 0, kills: 0, atk: '', lim: 40, t: 0, emo: 0, emoN: 0 };
   /** someone in the room runs an older build of the game */
   stale = false;
   opp: PeerState | null = null;
@@ -224,7 +226,7 @@ export class FriendNet {
   async enter(code: string, host: boolean, nick: string) {
     if (!this.ns) throw new Error('unavailable');
     await this.exit();
-    this.me = { ...this.me, code, host, nick, gid: '', st: 'lobby', wave: 0, pr: 0, kills: 0, sent: 0, cleared: false };
+    this.me = { ...this.me, code, host, nick, gid: '', st: 'lobby', wave: 0, pr: 0, kills: 0, atk: '', lim: 40, t: 0 };
     try {
       this.room = await this.ns.join(`dessert-${code.toLowerCase()}`);
       this.filterByCode = false;
@@ -250,7 +252,7 @@ export class FriendNet {
     this.opp = null;
     if (!r) return;
     if (r.leave) await r.leave().catch(() => {});
-    else await r.presence({ v: null, code: null, nick: null, host: null, gid: null, seed: null, st: null, wave: null, pr: null, kills: null, sent: null, cleared: null, emo: null, emoN: null }).catch(() => {});
+    else await r.presence({ v: null, code: null, nick: null, host: null, gid: null, seed: null, st: null, wave: null, pr: null, kills: null, atk: null, lim: null, t: null, emo: null, emoN: null }).catch(() => {});
   }
 
   private read(peers: readonly RawPeer[]) {
@@ -294,3 +296,6 @@ export class FriendNet {
     });
   }
 }
+
+/** Read running totals back. Anything odd counts as zero. */
+export const readAtk = (a: string) => a.split('.').slice(0, 8).map((x) => Math.min(99999, Number(x) || 0));

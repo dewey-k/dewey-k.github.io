@@ -1,10 +1,10 @@
 // Pure battle logic (no rendering): summon, merge, toppings, cards, party time, waves, combat.
 // The scene draws it and plays effects from the event queue, so it also runs headless.
 import {
-  ATK_MAX, ATK_STEP, CARDS, CARD_ODDS, CARD_TIME, type Card, type EnemyKind, ENEMIES, FAMS, type Fam, GRADES, type Mods, ODDS_MAX,
-  ODDS_TABLE, PARTY_NEED, PARTY_SPEED, PARTY_TIME, PATH_LEN, REROLL_COST, SELL_SUGAR, SEND_EVERY, SETS, SET_NEED, SET_WEIGHT,
-  SKILL_MAX, SKILLS, SLOTS, START_SUGAR, TUNE, WAVES, WAVE_TIME, atkCost, cardById, enemyHp, giftSugar, isCardWave, noMods,
-  oddsCost, pathPos, skillCost, slotPos, summonCost, waveBoss, waveCount, waveKinds, waveSugar,
+  ATK_MAX, ATK_STEP, ATTACK_COST, ATTACK_KINDS, CARDS, CARD_ODDS, CARD_TIME, type Card, type EnemyKind, ENEMIES, FAMS, FAM_ATTACK, type Fam, GRADES, type Mods, ODDS_MAX,
+  ODDS_TABLE, PARTY_NEED, PARTY_SPEED, PARTY_TIME, PATH_LEN, REROLL_COST, SELL_SUGAR, SETS, SET_NEED, SET_WEIGHT,
+  SKILL_MAX, SKILLS, SLOTS, START_SUGAR, TUNE, VS, WAVES, WAVE_TIME, atkCost, cardById, enemyHp, giftSugar, isCardWave, isLuckyWave,
+  noMods, oddsCost, pathPos, rageOf, skillCost, slotPos, summonCost, waveBoss, waveCount, waveKinds, waveSugar,
 } from './data';
 
 export class Rng {
@@ -85,6 +85,10 @@ export interface Meteor {
 
 export type UpgradeKind = 'odds' | 'atk' | 'skill0' | 'skill1' | 'skill2' | 'skill3';
 
+/** Why an attack was launched. */
+export type AttackWhy = 'merge' | 'combo' | 'summon' | 'kill' | 'clear' | 'boss' | 'lucky';
+export type LuckyPrize = 'attack' | 'sugar' | 'topping' | 'grow';
+
 export type BattleEvent =
   | { t: 'summon'; slot: number; fam: Fam; grade: number; free: boolean }
   | { t: 'merge'; from: number; to: number; fam: Fam; grade: number; topping: boolean; jackpot: boolean }
@@ -107,7 +111,13 @@ export type BattleEvent =
   | { t: 'partyReady' }
   | { t: 'offer' }
   | { t: 'card'; id: string; auto: boolean }
+  | { t: 'attack'; why: AttackWhy; kind: EnemyKind; n: number; king: boolean; combo: number; slot: number }
+  | { t: 'blocked'; n: number; left: number }
+  | { t: 'incoming'; n: number; king: boolean }
   | { t: 'received'; n: number }
+  | { t: 'rage'; mul: number }
+  | { t: 'escape'; x: number; y: number }
+  | { t: 'lucky'; prize: LuckyPrize; x: number; y: number; slot: number; fam: Fam; grade: number; sugar: number }
   | { t: 'end'; won: boolean };
 
 export interface BattleOpts {
@@ -163,10 +173,18 @@ export class Battle {
   partyPts = 0;
   partyT = 0;
   readonly versus: boolean;
-  /** versus: ants earned to send to the opponent, drained by the mode controller */
-  outgoing = 0;
+  /** versus: attackers sent so far, by ATTACK_KINDS. Only ever grows, so the other side can take the difference. */
+  atk = ATTACK_KINDS.map(() => 0);
   sent = 0;
   received = 0;
+  blocked = 0;
+  bigHit = 0;
+  /** attackers on their way: each lands when its timer runs out, unless blocked by attacking back */
+  incoming: { k: number; t: number }[] = [];
+  chain = 0;
+  private chainT = 0;
+  private ap = 0;
+  private clearedWave = 0;
   private hpMul: number;
   private queue: EnemyKind[] = [];
   private spawnT = 0;
@@ -175,8 +193,6 @@ export class Battle {
   private byId = new Map<number, Enemy>();
   private killPts = 0;
   private sendAcc = 0;
-  private extraLeft = 0;
-  private extraT = 0;
 
   constructor(o: BattleOpts) {
     this.rng = new Rng(o.seed);
@@ -251,7 +267,7 @@ export class Battle {
   }
   /** True when the wave is done early and the next one can be called in. */
   get canCallNext() {
-    return !this.over && !this.offer && this.waveT > 3 && !this.queue.length && !this.extraLeft && !this.enemies.length && (this.wave < WAVES || this.endless);
+    return !this.over && !this.offer && this.waveT > 3 && !this.queue.length && !this.incoming.length && !this.enemies.length && (this.wave < WAVES || this.endless || this.versus);
   }
   get callBonus() {
     return Math.ceil((WAVE_TIME - this.waveT) * 0.8);
@@ -302,6 +318,7 @@ export class Battle {
     this.stats.summons++;
     this.events.push({ t: 'summon', slot, fam, grade, free: wasFree });
     this.recount();
+    if (grade >= 2) this.attack(VS.merge[grade], 'summon', slot);
     return slot;
   }
 
@@ -349,6 +366,9 @@ export class Battle {
     this.stats.merges++;
     this.events.push({ t: 'merge', from: a, to: b, fam, grade, topping, jackpot });
     this.recount();
+    this.chain = this.chainT > 0 ? this.chain + 1 : 1;
+    this.chainT = VS.comboTime;
+    this.attack(VS.merge[grade] + VS.combo * Math.min(this.chain - 1, VS.comboMax), this.chain > 2 ? 'combo' : 'merge', b);
     return true;
   }
 
@@ -417,12 +437,106 @@ export class Battle {
     return true;
   }
 
-  /** versus: the opponent's kills arrive here as extra ants */
-  receive(n: number) {
-    if (this.over || n <= 0) return;
-    this.extraLeft += n;
-    this.received += n;
-    this.events.push({ t: 'received', n });
+  // ---- versus ----------------------------------------------------------------------------
+  /** Nearly overrun: attacks hit harder, so a match can still turn around. */
+  get crisis() {
+    return this.pressure >= this.limit * VS.crisisAt;
+  }
+  /** The attacker this board sends: decided by its biggest set. */
+  get attackKind() {
+    const top = Math.max(...this.setN);
+    return top >= SET_NEED[0] ? FAM_ATTACK[this.setN.indexOf(top)] : 0;
+  }
+  get attackMul() {
+    return VS.power * (0.5 + 0.5 * Math.min(1, this.wave / VS.ramp)) * rageOf(this.wave) * (this.setLv.includes(2) ? VS.setBonus : 1) * (this.crisis ? VS.crisis : 1);
+  }
+  /** Turn points into attackers. Whatever is flying at us is knocked out first, the rest goes to the opponent. */
+  private attack(points: number, why: AttackWhy, slot = -1) {
+    if (!this.versus || this.over || points <= 0) return;
+    const gain = points * this.attackMul;
+    this.ap += gain;
+    let cut = 0;
+    for (let i = 0; i < this.incoming.length; ) {
+      const c = ATTACK_COST[this.incoming[i].k];
+      if (c <= this.ap) {
+        this.ap -= c;
+        this.incoming.splice(i, 1);
+        cut++;
+      } else i++;
+    }
+    if (cut) {
+      this.blocked += cut;
+      this.events.push({ t: 'blocked', n: cut, left: this.incoming.length });
+    }
+    const boss = ATTACK_KINDS.length - 1, king = points >= VS.king && this.ap >= ATTACK_COST[boss];
+    if (king) {
+      this.ap -= ATTACK_COST[boss];
+      this.atk[boss]++;
+      this.sent++;
+    }
+    const k = this.attackKind, n = Math.floor(this.ap / ATTACK_COST[k] + 1e-9);
+    this.ap -= n * ATTACK_COST[k];
+    this.atk[k] += n;
+    this.sent += n;
+    if (!n && !king) return;
+    this.bigHit = Math.max(this.bigHit, n + (king ? 10 : 0));
+    this.events.push({ t: 'attack', why, kind: ATTACK_KINDS[k], n, king, combo: this.chain, slot });
+  }
+
+  /** The opponent's attack: a count per ATTACK_KINDS. It lands after a warning. */
+  receive(hit: readonly number[]) {
+    if (this.over) return;
+    let n = 0;
+    let t = Math.max(VS.delay, (this.incoming.at(-1)?.t ?? 0) + VS.gap);
+    hit.forEach((c, k) => {
+      for (let i = 0; i < Math.min(c, 60) && k < ATTACK_KINDS.length; i++, n++, t += VS.gap) this.incoming.push({ k, t });
+    });
+    if (n) this.events.push({ t: 'incoming', n, king: hit[ATTACK_KINDS.length - 1] > 0 });
+  }
+
+  private stepVersus(dt: number) {
+    if (this.chainT > 0) this.chainT -= dt;
+    let landed = 0;
+    for (const a of this.incoming) {
+      a.t -= dt;
+      if (a.t > 0) continue;
+      const kind = ATTACK_KINDS[a.k];
+      this.spawn(kind, 0, true, ENEMIES[kind].boss ? VS.kingHp : 1);
+      landed++;
+    }
+    if (landed) {
+      this.incoming = this.incoming.filter((a) => a.t > 0);
+      this.received += landed;
+      this.events.push({ t: 'received', n: landed });
+    }
+    for (const e of this.enemies) {
+      if (e.kind !== 'lucky' || !e.alive || e.d < PATH_LEN * 1.5) continue;
+      e.alive = false;
+      this.events.push({ t: 'escape', x: e.x, y: e.y });
+    }
+    if (this.clearedWave < this.wave && this.waveT > 3 && !this.queue.length && this.enemies.every((e) => e.kind === 'lucky')) {
+      this.clearedWave = this.wave;
+      this.attack(1 + Math.floor((WAVE_TIME - this.waveT) / VS.clear), 'clear');
+    }
+  }
+
+  /** The golden ant drops one of four prizes. */
+  private luckyPrize(x: number, y: number) {
+    const prize = (['attack', 'sugar', 'topping', 'grow'] as const)[this.rng.int(4)];
+    const ev = { t: 'lucky' as const, prize, x, y, slot: -1, fam: 0 as Fam, grade: 0, sugar: 0 };
+    this.events.push(ev);
+    if (prize === 'attack') this.attack(VS.lucky, 'lucky');
+    else if (prize === 'topping') this.giveTopping(3);
+    else if (prize === 'sugar') this.sugar += ev.sugar = 60 + 10 * this.wave;
+    else {
+      const can = this.units.flatMap((u, i) => (u && u.grade < GRADES.length - 1 ? [i] : []));
+      if (!can.length) return void (this.sugar += ev.sugar = 60 + 10 * this.wave);
+      const slot = can[this.rng.int(can.length)], u = this.units[slot]!;
+      this.place(slot, u.fam, u.grade + 1, u.dealt);
+      Object.assign(ev, { slot, fam: u.fam, grade: u.grade + 1 });
+      this.recount();
+      this.attack(VS.merge[u.grade + 1], 'lucky', slot);
+    }
   }
 
   /** Keep playing after a clear, for the record. */
@@ -485,7 +599,9 @@ export class Battle {
     this.spawnT = 0;
     if (n > 1) this.sugar += waveSugar(n);
     if (boss) this.spawn(boss, 0);
+    if (this.versus && isLuckyWave(n)) this.queue.splice(Math.floor(this.queue.length / 3), 0, 'lucky');
     this.events.push({ t: 'wave', n, boss });
+    if (this.versus && n > 1 && rageOf(n) > rageOf(n - 1)) this.events.push({ t: 'rage', mul: rageOf(n) });
     if (isCardWave(n)) {
       if (this.offer) this.pick(this.rng.int(3), true); // an unanswered offer never blocks the next one
       this.offer = this.rollCards();
@@ -585,15 +701,7 @@ export class Battle {
         this.spawnT = this.spawnGap;
       }
     }
-    // versus: ants sent by the opponent trickle in quickly
-    if (this.extraLeft > 0) {
-      this.extraT -= dt;
-      if (this.extraT <= 0) {
-        this.spawn('ant', 0, true);
-        this.extraLeft--;
-        this.extraT = 0.35;
-      }
-    }
+    if (this.versus) this.stepVersus(dt);
 
     // enemies walk the loop (index loop: abilities append to the list)
     const chill = 1 + this.setBonus(2);
@@ -635,10 +743,10 @@ export class Battle {
 
     if (this.pressure >= this.limit) return this.finish(false);
 
-    const last = this.wave >= WAVES && !this.endless;
+    const last = this.wave >= WAVES && !this.endless && !this.versus;
     if (last) {
       // final wave: win once the board is clear, lose if anything survives 20 s of overtime
-      if (!this.enemies.length && !this.queue.length && !this.extraLeft) return this.finish(true);
+      if (!this.enemies.length && !this.queue.length) return this.finish(true);
       if (this.waveT >= WAVE_TIME + 20) return this.finish(false);
     } else if (this.waveT >= WAVE_TIME) this.startWave(this.wave + 1);
   }
@@ -836,22 +944,21 @@ export class Battle {
   private kill(e: Enemy, sh: Shot) {
     const def = ENEMIES[e.kind];
     e.alive = false;
-    const sugar = def.sugar + (def.weight >= 1 ? this.mods.sugar : 0);
+    const sugar = e.sent && !e.boss ? VS.sentSugar : def.sugar + (def.weight >= 1 ? this.mods.sugar : 0);
     this.sugar += sugar;
     this.stats.kills++;
     if (this.versus && !e.sent) {
-      this.sendAcc += def.weight;
-      while (this.sendAcc >= SEND_EVERY) {
-        this.sendAcc -= SEND_EVERY;
-        this.outgoing++;
-        this.sent++;
-      }
+      this.sendAcc += e.boss ? 0 : def.weight;
+      const pts = Math.floor(this.sendAcc / VS.killPer);
+      this.sendAcc -= pts * VS.killPer;
+      this.attack(pts, 'kill');
     }
     if (this.partyT <= 0 && this.partyPts < PARTY_NEED) {
       this.partyPts = Math.min(PARTY_NEED, this.partyPts + def.weight * (1 + this.mods.party));
       if (this.partyPts >= PARTY_NEED) this.events.push({ t: 'partyReady' });
     }
     this.events.push({ t: 'kill', enemy: e.id, kind: e.kind, x: e.x, y: e.y, boss: e.boss, sugar, fam: sh.fam });
+    if (e.kind === 'lucky') this.luckyPrize(e.x, e.y);
     if (e.kind === 'jelly') for (const o of [-22, 22]) this.spawn('jellet', Math.max(0, e.d + o), e.sent);
     if (e.kind === 'blob') {
       for (const o of [-75, -25, 25, 75]) this.spawn('jelly', Math.max(0, e.d + o), false, 2.2);
@@ -859,7 +966,8 @@ export class Battle {
     }
     if (e.boss) {
       this.stats.bosses++;
-      this.giveTopping(2);
+      this.giveTopping(e.sent ? 1 : 2);
+      if (!e.sent) this.attack(VS.boss, 'boss');
     } else {
       this.killPts += def.weight;
       if (this.killPts >= 25) {
@@ -886,7 +994,7 @@ export class Battle {
 
   private finish(won: boolean) {
     this.over = true;
-    this.won = won || this.endless; // an endless run already cleared the game
+    this.won = won || (this.endless && !this.versus); // an endless run already cleared the game
     this.events.push({ t: 'end', won });
   }
 

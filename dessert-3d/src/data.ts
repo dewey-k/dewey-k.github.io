@@ -89,7 +89,7 @@ export const DIFFS: Diff[] = [
 // ---- enemies ----
 export type EnemyKind =
   | 'ant' | 'runner' | 'swarm' | 'snail' | 'bee' | 'jelly' | 'jellet'
-  | 'king' | 'shell' | 'hive' | 'blob' | 'knight' | 'queen';
+  | 'lucky' | 'king' | 'shell' | 'hive' | 'blob' | 'knight' | 'queen';
 export interface EnemyDef {
   name: string;
   desc: string; // what it does
@@ -110,6 +110,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   bee: { name: '꿀벌 간호사', desc: '주변 친구들의 체력을 회복시켜요.', tip: '빨리 잡을수록 좋아요.', hp: 1.05, speed: 100, weight: 1, sugar: 4, count: 0.8, armor: 0 },
   jelly: { name: '말랑 젤리', desc: '쓰러지면 작은 젤리 두 개로 갈라져요.', tip: '광역 공격으로 한꺼번에 정리해요.', hp: 1.05, speed: 92, weight: 1, sugar: 3, count: 0.75, armor: 0 },
   jellet: { name: '꼬마 젤리', desc: '젤리에서 갈라져 나왔어요.', tip: '광역 공격으로 정리해요.', hp: 0.32, speed: 135, weight: 0.5, sugar: 1, count: 1, armor: 0 },
+  lucky: { name: '황금 개미', desc: '대결에만 나와요. 한 바퀴 반을 돌면 도망가요.', tip: '잡으면 대공격, 설탕, 토핑, 요정 성장 중 하나가 나와요.', hp: 2.2, speed: 180, weight: 0, sugar: 10, count: 1, armor: 0 },
   king: { name: '왕개미 대장', desc: '계속 아기 개미를 불러요.', tip: '파티 타임을 아껴 두었다가 쓰세요.', hp: 1, speed: 55, weight: 10, sugar: 40, count: 1, armor: 0, boss: true },
   shell: { name: '달팽이 장군', desc: '껍데기가 단단하고 주기적으로 보호막을 둘러요.', tip: '딸기의 큰 한 방으로 보호막을 깨요.', hp: 0.9, speed: 48, weight: 10, sugar: 45, count: 1, armor: 0.05, boss: true },
   hive: { name: '여왕벌', desc: '친구들을 치료하고 꿀벌을 불러요.', tip: '꿀벌을 놔두면 체력이 다시 차요.', hp: 0.95, speed: 60, weight: 10, sugar: 50, count: 1, armor: 0, boss: true },
@@ -225,6 +226,27 @@ export const oddsCost = (lv: number) => [60, 120, 200, 320, 480][lv] ?? Infinity
 export const atkCost = (lv: number) => 25 + 18 * lv;
 export const skillCost = (lv: number) => 35 + 35 * lv;
 
-// ---- versus ----
-/** Kill points needed to send one ant to the opponent (a boss kill is worth 10). */
-export const SEND_EVERY = 4;
+// ---- versus: no wave limit, the last one standing wins ----
+/** What an attack can be made of. The order is part of the network format (see net.ts). */
+export const ATTACK_KINDS: EnemyKind[] = ['ant', 'runner', 'snail', 'bee', 'jelly', 'king'];
+export const ATTACK_COST = [1, 1, 1.6, 1.4, 1.4, 7];
+/** Family of the biggest set -> the attacker it sends. */
+export const FAM_ATTACK = [2, 1, 3, 4];
+export const VS = {
+  power: 0.25, // overall strength of every attack
+  ramp: 16, // full strength is reached at this wave, so nobody is knocked out while still setting up
+  merge: [0, 0.6, 2.5, 7, 14], // attack points for reaching each grade, by merging or by a lucky summon
+  combo: 2, comboMax: 8, comboTime: 3.2, // extra per merge in a quick chain
+  killPer: 9, // display-case weight cleared per point
+  clear: 2.5, // seconds left per point when the board is wiped early
+  boss: 4,
+  lucky: 10,
+  setBonus: 1.3, // a finished set of 6
+  crisis: 1.4, crisisAt: 0.7, // comeback: stronger attacks while the case is nearly full
+  rage: 0.5, rageEvery: 10, // every ten waves all attacks grow
+  king: 14, // an attack worth this many points brings an ant captain along
+  delay: 5, gap: 0.3, // warning before an attack lands, then one ant per gap
+  sentSugar: 1, kingHp: 0.25,
+};
+export const rageOf = (wave: number) => 1 + VS.rage * Math.floor((wave - 1) / VS.rageEvery);
+export const isLuckyWave = (n: number) => n % 4 === 2;
