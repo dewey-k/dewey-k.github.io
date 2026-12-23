@@ -23,21 +23,31 @@
       </header>
       <div class="gauge" id="gauge" aria-label="진열장에 몰려든 적">
         <span class="g-ico" id="gIco"></span>
-        <div class="g-bar"><i id="gBar"></i><u id="gWarn"></u></div>
+        <div class="g-bar"><i id="gBar"></i></div>
         <b id="gTxt">0 / 40</b>
+      </div>
+      <div class="duel" id="duel" aria-label="두 사람의 남은 체력">
+        <div class="d-side me" id="dMe">
+          <span class="d-face"><span id="dMeFace"></span><svg class="crown" viewBox="0 0 30 20" aria-hidden="true"><path d="M3 17 1.5 5l7 5L15 2l6.5 8 7-5L27 17z" /></svg></span>
+          <span class="d-name">나</span>
+          <span class="d-bar"><i id="dMeBar"></i><u id="dMeHit"></u><b id="dMeHp">100</b></span>
+        </div>
+        <div class="d-side opp" id="dOpp">
+          <span class="d-face"><span id="dOppFace"></span><svg class="crown" viewBox="0 0 30 20" aria-hidden="true"><path d="M3 17 1.5 5l7 5L15 2l6.5 8 7-5L27 17z" /></svg></span>
+          <span class="d-name" id="vsName">쿠키냥</span>
+          <span class="d-bar"><i id="dOppBar"></i><b id="dOppHp">100</b></span>
+        </div>
+        <strong class="d-say" id="dSay" role="status">팽팽해요</strong>
       </div>
       <div class="info-l">
         <button class="sets" id="sets" aria-label="세트 효과 보기"></button>
-        <div class="next" id="next"></div>
-        <div class="raid" id="raid" role="status" hidden><b>공격!</b><span id="raidWho"></span><em id="raidT"></em></div>
+        <div class="info-r">
+          <div class="next" id="next"></div>
+          <div class="raid" id="raid" role="status" hidden><b>공격이 와요</b><em id="raidT"></em><span id="raidWho"></span></div>
+          <div class="info-b"><span class="my-atk" id="myAtk">내 공격 <i id="vsKind"></i></span><button class="talk" id="talk">톡!</button></div>
+        </div>
       </div>
       <div class="power">전투력 <b id="power">0</b></div>
-      <button class="vs-panel" id="vsPanel" aria-label="상대 상태">
-        <span class="vs-who"><span class="vs-tag">VS</span><b id="vsName">쿠키냥</b><em id="vsWave">1</em></span>
-        <span class="vs-bar"><i id="vsBar"></i></span>
-        <span class="vs-io"><span class="out"><i id="vsKind"></i>보냄 <b id="vsSent">0</b></span><span class="in">받음 <b id="vsRecv">0</b></span></span>
-        <span class="vs-emo" id="vsEmoHint">톡!</span>
-      </button>
       <div class="emo-pick" id="emoPick" hidden></div>
       <div class="emo-say" id="emoSay" hidden></div>
       <div class="boss" id="boss" hidden>

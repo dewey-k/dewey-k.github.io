@@ -10,7 +10,7 @@ import { botThink } from './bot';
 import {
   ATK_MAX, ATK_STEP, ATTACK_COST, ATTACK_KINDS, CARD_TIERS, CARD_TIME, DIFFS, ENEMIES, type EnemyKind, FAMS, type Fam, GRADES, ODDS_MAX, ODDS_TABLE, PARTY_NEED,
   PARTY_TIME, REROLL_COST, SELL_SUGAR, SETS, SET_NEED, SKILL_MAX, SKILLS, SLOTS, VS, WAVES, WAVE_TIME, cardById, giftSugar,
-  isLuckyWave, waveBoss, waveKinds,
+  type Standing, isLuckyWave, standing, waveBoss, waveKinds,
 } from './data';
 import { $, app, banner, fmt, hex, icon, pct, pulse, setText, setWidth, updateBanner } from './dom';
 import { hostStart, net, openFriend, wireFriend } from './friend';
@@ -54,7 +54,8 @@ let speed = (() => {
     return 1;
   }
 })();
-let atkSeen: number[] = [], fallT = 0, oppLow = false, meLow = false; // versus
+let atkSeen: number[] = [], fallT = 0, meLow = false; // versus
+let lead: Standing = 0, lastLead: Standing = 0, turnAt = -99, judgedAt = 0, hpMe = 1, hpOpp = 1; // who is ahead
 let oppLeftT = -1, oppEmo = 0, forfeitWin = false;
 let recvPending = 0, recvShownAt = -99;
 const skillFloatT = [0, 0, 0, 0];
@@ -70,7 +71,11 @@ function newGame(m: Mode = mode, seedIn?: number) {
   ai = m === 'vs' ? new Battle({ seed: seed + 7777, versus: true }) : null;
   aiThink = acc = slowmo = comboN = comboT = idleT = settledWave = recvPending = fallT = 0;
   atkSeen = [];
-  oppLow = meLow = false;
+  meLow = false;
+  lead = lastLead = 0;
+  turnAt = -99;
+  judgedAt = 0;
+  hpMe = hpOpp = 1;
   oppLeftT = -1;
   oppEmo = net.opp?.emoN ?? 0;
   recvShownAt = -99;
@@ -90,7 +95,7 @@ function newGame(m: Mode = mode, seedIn?: number) {
   showScene('play');
   setMood('day');
   setTune('battle');
-  banner(versusLike() ? `VS ${oppName()}` : 'WAVE 1', 'wave', versusLike() ? '끝까지 버티는 사람이 이겨요' : DIFFS[diff].name);
+  banner(versusLike() ? `VS ${oppName()}` : 'WAVE 1', 'wave', versusLike() ? '체력이 먼저 0이 되면 져요' : DIFFS[diff].name);
   sfx.wave();
   if (versusLike()) versusTips();
   if (m === 'solo' && !save.tutorial && !params.has('notut')) startTutorial();
@@ -358,9 +363,9 @@ function handle(e: BattleEvent) {
       break;
     }
     case 'attack': {
-      pulse($('vsSent'), 'pulse');
+      pulse($('dOppFace'), 'hit');
       const from = e.slot >= 0 ? slotW(e.slot).setY(0.8) : new THREE.Vector3(0, 0.6, 0);
-      fly(e.king ? 'king' : e.kind, from, $('vsPanel'), Math.min(6, e.n + (e.king ? 1 : 0)));
+      fly(e.king ? 'king' : e.kind, from, $('dOppFace'), Math.min(6, e.n + (e.king ? 1 : 0)));
       if (e.why === 'kill') break;
       const n = e.n + (e.king ? 1 : 0), big = e.king || n >= 5;
       const say = e.king ? '왕개미 대장 출동!' : e.why === 'combo' ? `${e.combo}콤보 공격! ${n}마리` : e.why === 'clear' ? `싹쓸이 공격! ${n}마리` : `공격! ${n}마리`;
@@ -382,7 +387,7 @@ function handle(e: BattleEvent) {
     case 'received':
       // calm feedback: pulse the counter, and announce batches at most every 4 s
       recvPending += e.n;
-      pulse($('vsRecv'), 'pulse');
+      pulse($('dMeFace'), 'hit');
       if (t - recvShownAt > 4) flushRecv();
       break;
     case 'rage':
@@ -525,9 +530,10 @@ function versusTip(bt: Battle) {
 function versusTips() {
   if (save.vsWins + save.vsLosses >= 3) return;
   const bt = b, say = (at: number, text: string) => later(at, () => b === bt && running && !b?.offer && coachTip(text, null, 4.5));
-  say(2.5, '3단계 이상을 만들면 상대에게 공격이 날아가요');
-  say(11, '짝을 모아 두었다가 연달아 합성하면<br>콤보로 더 큰 공격이 돼요');
-  say(22, '가장 많이 모은 요정에 따라<br>보내는 적의 종류가 달라져요');
+  later(2, () => b === bt && running && !b?.offer && coachTip('막대는 두 사람의 체력이에요<br>먼저 0이 되면 져요!', $('dMeHp'), 5.5));
+  say(9, '3단계 이상을 만들면 상대에게 공격이 날아가요');
+  say(16, '짝을 모아 두었다가 연달아 합성하면<br>콤보로 더 큰 공격이 돼요');
+  say(26, '가장 많이 모은 요정에 따라<br>보내는 적의 종류가 달라져요');
 }
 function endVersus(won: boolean) {
   if (!running || !b) return;
@@ -753,7 +759,8 @@ function buildHud() {
   pb.innerHTML = `<span class="p-in">${icon('party')}</span><span class="name">파티</span>`;
   pb.addEventListener('click', tryParty);
   tray.appendChild(pb);
-  $('gIco').innerHTML = `<img src="${enemyPortrait('ant')}" alt="">`;
+  $('gIco').innerHTML = $('dOppFace').innerHTML = `<img src="${enemyPortrait('ant')}" alt="">`;
+  $('dMeFace').innerHTML = `<img src="${pics[0]}" alt="">`;
 
   // hold the button to keep summoning
   const sm = $('summon');
@@ -865,7 +872,7 @@ function buildHud() {
     toLobby();
     openFriend();
   });
-  $('vsPanel').addEventListener('click', () => {
+  $('talk').addEventListener('click', () => {
     if (mode !== 'pvp') return;
     sfx.tap();
     $('emoPick').hidden = !$('emoPick').hidden;
@@ -923,13 +930,10 @@ function updateHud() {
   $('gauge').classList.toggle('danger', pr >= b.limit * 0.7);
   setText('gTxt', `${pr} / ${b.limit}`);
   setText('power', fmt(b.power));
-  const op = mode === 'vs' && ai ? { wave: ai.wave, pr: ai.pressure, max: ai.limit } : mode === 'pvp' && net.opp ? { ...net.opp, max: net.opp.lim } : null;
+  const op = mode === 'vs' && ai ? { pr: ai.pressure, max: ai.limit } : mode === 'pvp' && net.opp ? { ...net.opp, max: net.opp.lim } : null;
   if (op) {
-    setText('vsWave', `${op.wave}`);
-    setWidth('vsBar', op.pr / op.max);
-    setText('vsSent', fmt(b.sent));
-    setText('vsRecv', fmt(b.received));
-    updateRaid(op.pr / op.max);
+    updateRaid();
+    updateDuel(op.pr / op.max);
   }
   syncUpAfford();
   const boss = b.enemies.find((e) => e.alive && e.boss);
@@ -1083,14 +1087,18 @@ function fly(kind: EnemyKind, from: THREE.Vector3, to: HTMLElement, n: number) {
   }
 }
 let kindShown = '', raidShown = '';
-function updateRaid(oppShare: number) {
+function updateRaid() {
   const bt = b!, inc = bt.incoming;
   // what is about to land, and how full it will make the case
   const room = inc.reduce((n, a) => n + ENEMIES[ATTACK_KINDS[a.k]].weight, 0);
   const el = $('raid');
   if (el.hidden === inc.length > 0) el.hidden = !inc.length;
   $('next').classList.toggle('off', inc.length > 0);
-  setWidth('gWarn', inc.length ? Math.min(1, (bt.pressure + room) / bt.limit) : 0);
+  // the striped part of my health is what this attack will take unless I block it
+  const hp = Math.max(0, 1 - bt.pressure / bt.limit), hit = Math.min(hp, room / bt.limit);
+  $('dMeHit').style.left = `${((hp - hit) * 100).toFixed(1)}%`;
+  setWidth('dMeHit', hit);
+  $('myAtk').classList.toggle('off', inc.length > 0);
   if (inc.length) {
     const by = ATTACK_KINDS.map((_, k) => inc.filter((a) => a.k === k).length);
     const key = by.join('.');
@@ -1106,12 +1114,41 @@ function updateRaid(oppShare: number) {
     kindShown = kind;
     $('vsKind').innerHTML = `<img src="${enemyPortrait(kind)}" alt="" title="지금 보내는 적: ${ENEMIES[kind].name}">`;
   }
-  // turning points: say it once, and again only after things calmed down
-  const low = oppShare >= VS.crisisAt;
-  $('vsPanel').classList.toggle('danger', low);
-  if (low && !oppLow) floatText(new THREE.Vector3(2.6, 0.6, -2.4), '상대 위기! 몰아쳐요', 'atk', true);
-  oppLow = low || (oppLow && oppShare > 0.5);
-  if (bt.crisis && !meLow) floatText(new THREE.Vector3(0, 0.8, -1), `역전 찬스! 공격 ${VS.crisis}배`, 'atk big', true);
+}
+/** Two health bars face to face, and one plain word for who is ahead. */
+function updateDuel(oppShare: number) {
+  const bt = b!, me = Math.max(0, 1 - bt.pressure / bt.limit), op = Math.max(0, 1 - oppShare);
+  setWidth('dMeBar', me);
+  setWidth('dOppBar', op);
+  setText('dMeHp', `${Math.ceil(me * 100)}`);
+  setText('dOppHp', `${Math.ceil(op * 100)}`);
+  // judge on a short average: one big wave spawning must not flip the word
+  const k = 1 - Math.exp((judgedAt - bt.time) / 0.9);
+  judgedAt = bt.time;
+  hpMe += (me - hpMe) * k;
+  hpOpp += (op - hpOpp) * k;
+  lead = standing(lead, hpMe, hpOpp);
+  const lowMe = me < 1 - VS.crisisAt, lowOpp = op < 1 - VS.crisisAt;
+  const say = lead > 0 ? (lowOpp ? '승리 눈앞!' : '이기는 중') : lead < 0 ? (lowMe ? '위험해요!' : '지는 중') : lowMe && lowOpp ? '둘 다 위험!' : '팽팽해요';
+  const el = $('dSay');
+  if (el.textContent !== say) {
+    el.textContent = say;
+    el.className = `d-say ${lead > 0 ? 'win' : lead < 0 ? 'lose' : ''}`;
+    pulse(el, 'in');
+  }
+  $('dMe').classList.toggle('lead', lead > 0);
+  $('dOpp').classList.toggle('lead', lead < 0);
+  $('dMe').classList.toggle('low', lowMe);
+  $('dOpp').classList.toggle('low', lowOpp);
+  if (lead && lead !== lastLead) {
+    if (lastLead && bt.time - turnAt > 8) {
+      floatText(new THREE.Vector3(0, 0.8, -1), lead > 0 ? '역전했어요!' : '역전당했어요', lead > 0 ? 'atk big' : 'warn', true);
+      turnAt = bt.time;
+      if (lead > 0) sfx.coin(5);
+    }
+    lastLead = lead;
+  }
+  if (bt.crisis && !meLow) floatText(new THREE.Vector3(0, 0.8, 0.6), `역전 찬스! 공격 ${VS.crisis}배`, 'atk big', true);
   meLow = bt.crisis || (meLow && bt.pressure > bt.limit * 0.5);
 }
 

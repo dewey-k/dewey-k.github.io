@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Battle } from '../src/battle';
 import { botThink } from '../src/bot';
-import { ATTACK_KINDS, CARDS, CARD_ODDS, CARD_TIME, ENEMIES, ODDS_TABLE, PARTY_NEED, SELL_SUGAR, SLOTS, VS, WAVES, WAVE_TIME, isCardWave, waveBoss, waveKinds, type Fam } from '../src/data';
+import { ATTACK_KINDS, CARDS, CARD_ODDS, CARD_TIME, ENEMIES, ODDS_TABLE, PARTY_NEED, SELL_SUGAR, SLOTS, VS, WAVES, standing, WAVE_TIME, isCardWave, waveBoss, waveKinds, type Fam } from '../src/data';
 
 const STEP = 1 / 60;
 const run = (b: Battle, secs: number) => { for (let i = 0; i < secs * 60 && !b.over; i++) b.step(STEP); };
@@ -180,6 +180,16 @@ const tests: Record<string, () => void> = {
     run(b, 45);
     assert.ok(b.drain().some((e) => e.t === 'escape'));
     assert.ok(!b.enemies.some((e) => e.kind === 'lucky' && e.d > 6000));
+  },
+  'standing: clear leads are named, small gaps are not, and it does not flicker'() {
+    assert.equal(standing(0, 1, 1), 0);
+    assert.equal(standing(0, 0.8, 0.72), 0);
+    assert.equal(standing(0, 0.8, 0.6), 1);
+    assert.equal(standing(0, 0.3, 0.6), -1);
+    assert.equal(standing(1, 0.8, 0.72), 1, 'stays until the gap is nearly gone');
+    assert.equal(standing(-1, 0.72, 0.8), -1);
+    assert.equal(standing(1, 0.8, 0.78), 0);
+    assert.equal(standing(1, 0.5, 0.8), -1);
   },
   'solo never sees attacks or golden ants'() {
     const b = new Battle({ seed: 9 });
