@@ -263,12 +263,12 @@ export function laceGeo(w: number, d: number) {
 export function cookieTilesGeo(points: THREE.Vector3[]) {
   const b = new Builder();
   points.forEach((p, i) => {
-    const rot = ((i * 47) % 10) / 10 - 0.5;
-    b.add(new RoundedBoxGeometry(0.74, 0.16, 0.74, 2, 0.07), 0xf0c98f, V(p.x, 0.06, p.z), V(0, rot * 0.25, 0));
-    b.add(new RoundedBoxGeometry(0.66, 0.04, 0.66, 1, 0.02), 0xfbdcaa, V(p.x, 0.14, p.z), V(0, rot * 0.25, 0));
+    const rot = ((i * 47) % 10) / 10 - 0.5, h = (i % 3) * 0.012; // neighbours overlap a little, so no two tops share a height
+    b.add(new RoundedBoxGeometry(0.74, 0.16, 0.74, 2, 0.07), 0xf0c98f, V(p.x, 0.06 + h, p.z), V(0, rot * 0.25, 0));
+    b.add(new RoundedBoxGeometry(0.66, 0.04, 0.66, 1, 0.02), 0xfbdcaa, V(p.x, 0.14 + h, p.z), V(0, rot * 0.25, 0));
     for (let k = 0; k < 3; k++) {
       const a = i * 1.7 + k * 2.1;
-      b.dot(sph(0.05, 10, 8), 0x8a5a42, V(p.x + Math.cos(a) * 0.2, 0.16, p.z + Math.sin(a) * 0.2), V(0, 0, 0), V(1, 0.55, 1));
+      b.dot(sph(0.05, 10, 8), 0x8a5a42, V(p.x + Math.cos(a) * 0.2, 0.16 + h, p.z + Math.sin(a) * 0.2), V(0, 0, 0), V(1, 0.55, 1));
     }
   });
   return b.build();

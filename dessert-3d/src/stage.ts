@@ -30,7 +30,9 @@ export const canvas = $('c') as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping; // keeps the pastels as drawn
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+// The stock filter rotates its samples with per-pixel noise. Behind a moving camera that grain shimmers, so use a fixed pattern.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;/g, 'float phi = 0.6;');
 
 export const scene = new THREE.Scene();
 
@@ -56,9 +58,9 @@ sun.position.set(-4.5, 12, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 9, bottom: -9, near: 1, far: 40 });
-sun.shadow.radius = 5;
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 2.2;
+sun.shadow.bias = -0.0012;
+sun.shadow.normalBias = 0.05;
 const rim = new THREE.DirectionalLight(0xffd0e6, 0.9);
 rim.position.set(5, 6, -8);
 scene.add(hemi, sun, rim);
@@ -110,7 +112,7 @@ export function setMood(id: 'day' | 'sunset' | 'night', now = false) {
 export const moodForWave = (w: number) => (['day', 'sunset', 'night'] as const)[Math.floor(((w - 1) % 30) / 10)];
 
 // ---- camera: a low hero shot for the lobby, a high board view in play ----
-export const camera = new THREE.PerspectiveCamera(30, 9 / 16, 0.5, 120);
+export const camera = new THREE.PerspectiveCamera(30, 9 / 16, 4, 90);
 interface Pose { pos: THREE.Vector3; at: THREE.Vector3; shift: number }
 const poses: { lobby: Pose; play: Pose } = {
   lobby: { pos: new THREE.Vector3(), at: new THREE.Vector3(0, 1.3, 0), shift: 0.105 },
@@ -165,7 +167,7 @@ let level = 2; // 2 full, 1 lighter pixels, 0 no bloom + small shadows
 let quality: Quality = 'auto';
 function applyLevel(n: number) {
   level = n;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [1.1, 1.5, 2][n]));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, [1.5, 1.6, 2][n]));
   const size = n ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
@@ -180,9 +182,10 @@ export function setQuality(q: Quality) {
 }
 export const useBloom = () => level > 0 && params.get('bloom') !== '0';
 // auto: step down when two seconds in a row run below ~40 fps
-let fpsT = 0, fpsN = 0;
+let fpsT = 0, fpsN = 0, warmup = 2; // the first seconds are slow while shaders compile, so they do not count
 function autoQuality(dt: number) {
   if (quality !== 'auto' || level === 0) return;
+  if ((warmup -= dt) > 0) return;
   fpsT += dt;
   fpsN++;
   if (fpsT < 2) return;
@@ -225,10 +228,12 @@ const meadow = (() => {
     }
   }, [5, 4.4]);
 })();
+/** Ground height. Keep it clearly below every outline: surfaces at the same height flicker as the camera moves. */
+const GROUND = -0.09;
 const tableMat = toonMat({ map: meadow });
 const themeTable = new THREE.Color(0xffffff);
 const table = new THREE.Mesh(new THREE.PlaneGeometry(44, 38).rotateX(-Math.PI / 2), tableMat);
-table.position.set(0, -0.04, 1);
+table.position.set(0, GROUND, 1);
 table.receiveShadow = true;
 scene.add(table);
 
@@ -323,7 +328,7 @@ export function setTheme(id: string | null) {
 }
 
 // ---- decor: a picnic in a dessert meadow ----
-function decor(geo: THREE.BufferGeometry, x: number, z: number, s: number, ry = 0, y = -0.04) {
+function decor(geo: THREE.BufferGeometry, x: number, z: number, s: number, ry = 0, y = GROUND) {
   const m = toy(geo, toyMat, 0.022 / Math.max(1, s * 0.8));
   m.position.set(x, y, z);
   m.scale.setScalar(s);
@@ -509,6 +514,7 @@ export function updateStage(dt: number, t: number) {
   autoQuality(dt);
 }
 export function render() {
-  useBloom() ? composer.render() : renderer.render(scene, camera);
+  // the lobby has nothing that glows, so it skips post-processing
+  useBloom() && poseGoal === 1 ? composer.render() : renderer.render(scene, camera);
 }
 applyMood(MOODS.day, MOODS.day, 1);
