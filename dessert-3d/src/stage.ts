@@ -1,6 +1,5 @@
 // The 3D stage: renderer, camera poses, lighting moods, board, decor and quality levels.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -9,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CELL, COLS, GRADES, GRID_X, GRID_Y, PATH, ROWS, SLOTS, slotPos } from './data';
 import { $, app } from './dom';
 import * as M from './models';
+import { toonMat, toy, toyMat } from './toon';
 
 export const params = new URLSearchParams(location.search);
 
@@ -28,14 +28,11 @@ export function slotAt(p: THREE.Vector3) {
 // ---- renderer ----
 export const canvas = $('c') as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMapping = THREE.NeutralToneMapping; // keeps the pastels as drawn
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 export const scene = new THREE.Scene();
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.42;
 
 export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const c = document.createElement('canvas');
@@ -53,8 +50,8 @@ export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext
 }
 
 // ---- lights ----
-const hemi = new THREE.HemisphereLight(0xfff0f6, 0xffc9a8, 0.45);
-const sun = new THREE.DirectionalLight(0xfff1e2, 1.9);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xffeae0, 1.85);
+const sun = new THREE.DirectionalLight(0xfffaf0, 1.35);
 sun.position.set(-4.5, 12, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -67,11 +64,11 @@ rim.position.set(5, 6, -8);
 scene.add(hemi, sun, rim);
 
 // ---- moods: the shop goes from morning to sunset to night as the waves climb ----
-interface Mood { top: number; mid: number; low: number; sun: number; sunI: number; sky: number; ground: number; hemiI: number; rim: number; rimI: number; env: number; lamp: number; tint: number }
+interface Mood { top: number; mid: number; low: number; sun: number; sunI: number; sky: number; ground: number; hemiI: number; rim: number; rimI: number; lamp: number; tint: number }
 const MOODS: Record<string, Mood> = {
-  day: { top: 0xffc6d6, mid: 0xffe3ea, low: 0xfff3e6, sun: 0xfff1e2, sunI: 1.9, sky: 0xfff0f6, ground: 0xffd8c4, hemiI: 0.62, rim: 0xffd0e6, rimI: 0.9, env: 0.42, lamp: 0.25, tint: 0xffffff },
-  sunset: { top: 0xff9a8b, mid: 0xffc3a0, low: 0xffe6c4, sun: 0xffc48f, sunI: 2.0, sky: 0xffd9d0, ground: 0xff9f80, hemiI: 0.42, rim: 0xff8fc0, rimI: 1.5, env: 0.36, lamp: 0.7, tint: 0xffe3cf },
-  night: { top: 0x4a3f86, mid: 0x8a6bb8, low: 0xe0a0c4, sun: 0xd9ccff, sunI: 1.45, sky: 0xc9bfff, ground: 0x8f6fb0, hemiI: 0.55, rim: 0xff9ae0, rimI: 1.9, env: 0.32, lamp: 1.5, tint: 0xcfc2f2 },
+  day: { top: 0xbfe6ff, mid: 0xe3f5ff, low: 0xfffbe8, sun: 0xfffaf0, sunI: 1.35, sky: 0xffffff, ground: 0xffeae0, hemiI: 1.85, rim: 0xffffff, rimI: 0.1, lamp: 0.2, tint: 0xffffff },
+  sunset: { top: 0xffc2b0, mid: 0xffdcc0, low: 0xfff2cf, sun: 0xffe2bd, sunI: 1.4, sky: 0xfff0e6, ground: 0xffd9c4, hemiI: 1.75, rim: 0xffb0b8, rimI: 0.3, lamp: 0.8, tint: 0xfff0dc },
+  night: { top: 0x6c74c4, mid: 0x9d97dc, low: 0xe2c4ea, sun: 0xdcdcff, sunI: 1.15, sky: 0xd8d6ff, ground: 0xc8b8ee, hemiI: 1.7, rim: 0xffb8e8, rimI: 0.4, lamp: 1.5, tint: 0xc9f0ff },
 };
 const bgCanvas = document.createElement('canvas');
 bgCanvas.width = 8;
@@ -79,7 +76,6 @@ bgCanvas.height = 256;
 const bgTex = new THREE.CanvasTexture(bgCanvas);
 bgTex.colorSpace = THREE.SRGBColorSpace;
 scene.background = bgTex;
-scene.backgroundIntensity = 1.4; // keeps the pastel sky clean after tone mapping
 
 const mix = (a: number, b: number, k: number) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 let moodFrom = MOODS.day, moodTo = MOODS.day, moodK = 1;
@@ -92,7 +88,6 @@ function applyMood(a: Mood, b: Mood, k: number) {
   hemi.intensity = n(a.hemiI, b.hemiI);
   rim.color.copy(mix(a.rim, b.rim, k));
   rim.intensity = n(a.rimI, b.rimI);
-  scene.environmentIntensity = n(a.env, b.env);
   lampMat.color.setHex(0xffd890).multiplyScalar(0.8 + 1.7 * n(a.lamp, b.lamp));
   haloMat.opacity = Math.min(0.85, 0.1 + 0.4 * n(a.lamp, b.lamp));
   tableMat.color.copy(mix(a.tint, b.tint, k)).multiply(themeTable);
@@ -130,7 +125,7 @@ export const addShake = (v: number) => (shake = Math.max(shake, v));
 
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.4, 2.2);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.35, 2.6);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -195,30 +190,45 @@ function autoQuality(dt: number) {
   fpsT = fpsN = 0;
 }
 
-// ---- table, cloth, path ----
-const wood = canvasTex(512, 512, (g) => {
-  g.fillStyle = '#e9b47c';
-  g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = i % 2 ? '#e2a86e' : '#efbd88';
-    g.fillRect(0, i * 64, 512, 62);
-    g.fillStyle = 'rgba(120,60,20,0.18)';
-    g.fillRect(0, i * 64 + 62, 512, 2);
-    for (let k = 0; k < 14; k++) {
-      g.strokeStyle = `rgba(150,80,30,${0.05 + Math.random() * 0.07})`;
-      g.lineWidth = 1 + Math.random() * 2;
-      g.beginPath();
-      const y = i * 64 + Math.random() * 60;
-      g.moveTo(0, y);
-      g.bezierCurveTo(170, y + Math.random() * 8 - 4, 340, y + Math.random() * 8 - 4, 512, y);
-      g.stroke();
+// ---- meadow, cloth, path ----
+/** Hand-drawn grass: soft patches, tufts and tiny flowers. Seeded so it never changes between visits. */
+const meadow = (() => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return canvasTex(1024, 1024, (g) => {
+    g.fillStyle = '#cdeaa9';
+    g.fillRect(0, 0, 1024, 1024);
+    const wrap = (x: number, y: number, r: number, f: (x: number, y: number) => void) => {
+      for (const dx of [-1024, 0, 1024]) for (const dy of [-1024, 0, 1024]) if (x + dx > -r && x + dx < 1024 + r && y + dy > -r && y + dy < 1024 + r) f(x + dx, y + dy);
+    };
+    for (let i = 0; i < 22; i++) {
+      const x = rnd() * 1024, y = rnd() * 1024, r = 60 + rnd() * 110;
+      g.fillStyle = i % 2 ? 'rgba(190,226,146,0.6)' : 'rgba(222,243,190,0.65)';
+      wrap(x, y, r, (px, py) => { g.beginPath(); g.ellipse(px, py, r, r * 0.55, 0, 0, Math.PI * 2); g.fill(); });
     }
-  }
-}, [3, 3]);
-const tableMat = new THREE.MeshStandardMaterial({ map: wood, roughness: 0.62 });
+    g.lineCap = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = '#a5d07c';
+    for (let i = 0; i < 64; i++) {
+      const x = rnd() * 1024, y = rnd() * 1024;
+      wrap(x, y, 24, (px, py) => { for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(px + k * 7, py); g.quadraticCurveTo(px + k * 9, py - 10, px + k * 14, py - 18 + Math.abs(k) * 5); g.stroke(); } });
+    }
+    const cols = ['#ffffff', '#ffd0dc', '#fff0a6', '#ffffff'];
+    for (let i = 0; i < 34; i++) {
+      const x = rnd() * 1024, y = rnd() * 1024, r = 6 + rnd() * 3;
+      wrap(x, y, 20, (px, py) => {
+        g.fillStyle = cols[i % 4];
+        for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; g.beginPath(); g.arc(px + Math.cos(a) * r, py + Math.sin(a) * r, r * 0.8, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#ffc95c';
+        g.beginPath(); g.arc(px, py, r * 0.7, 0, Math.PI * 2); g.fill();
+      });
+    }
+  }, [5, 4.4]);
+})();
+const tableMat = toonMat({ map: meadow });
 const themeTable = new THREE.Color(0xffffff);
-const table = new THREE.Mesh(new THREE.BoxGeometry(30, 0.6, 26), tableMat);
-table.position.set(0, -0.34, 1);
+const table = new THREE.Mesh(new THREE.PlaneGeometry(44, 38).rotateX(-Math.PI / 2), tableMat);
+table.position.set(0, -0.04, 1);
 table.receiveShadow = true;
 scene.add(table);
 
@@ -243,39 +253,39 @@ const star = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
   g.fill();
 };
 const THEMES: Record<string, { tex: () => THREE.Texture; lace: number; table: number }> = {
-  '': { tex: () => cloth2D('#fff6f8', 'rgba(255,128,160,0.38)', 'rgba(255,110,150,0.25)'), lace: 0xfff4ea, table: 0xffffff },
+  '': { tex: () => cloth2D('#fffaf5', 'rgba(255,160,180,0.42)', 'rgba(255,140,165,0.25)'), lace: 0xffffff, table: 0xffffff },
   mintsoda: { tex: () => cloth2D('#f4fffb', 'rgba(95,214,176,0.42)', 'rgba(60,180,150,0.28)'), lace: 0xffffff, table: 0xdff5ff },
   chocolate: {
     tex: () => canvasTex(256, 256, (g) => {
-      g.fillStyle = '#7a4a34';
+      g.fillStyle = '#a97a5e';
       g.fillRect(0, 0, 256, 256);
       for (const [x, y] of [[0, 0], [128, 0], [0, 128], [128, 128]]) {
-        g.fillStyle = '#5e3424';
+        g.fillStyle = '#936449';
         g.fillRect(x + 6, y + 6, 116, 116);
-        g.fillStyle = '#9a6248';
+        g.fillStyle = '#cfa486';
         g.fillRect(x + 12, y + 12, 104, 104);
-        g.fillStyle = '#87533c';
+        g.fillStyle = '#bf9073';
         g.fillRect(x + 20, y + 20, 96, 96);
       }
     }, [5, 4]),
-    lace: 0xffe0b8, table: 0xffe0c8,
+    lace: 0xffe0b8, table: 0xfffbe6,
   },
   starnight: {
-    tex: () => cloth2D('#6d5fb8', 'rgba(70,56,140,0.55)', 'rgba(50,38,110,0.4)', (g) => {
-      g.fillStyle = '#ffe89a';
+    tex: () => cloth2D('#b3a9e8', 'rgba(140,126,214,0.55)', 'rgba(120,104,198,0.4)', (g) => {
+      g.fillStyle = '#fff0b0';
       star(g, 64, 64, 20);
       star(g, 192, 192, 20);
       g.fillStyle = 'rgba(255,255,255,0.85)';
       for (const [x, y] of [[190, 50], [30, 200], [110, 150], [230, 110]]) g.fillRect(x, y, 6, 6);
     }),
-    lace: 0xffe89a, table: 0xd6c8ff,
+    lace: 0xfff3c4, table: 0xe2f2ff,
   },
 };
 const boardW = COLS * 1.3 + 0.3, boardD = ROWS * 1.3 + 0.3;
-const laceMat = new THREE.MeshPhysicalMaterial({ color: 0xfff4ea, roughness: 0.5, clearcoat: 0.4 });
-const lace = new THREE.Mesh(new RoundedBoxGeometry(boardW + 0.34, 0.1, boardD + 0.34, 4, 0.12), laceMat);
-lace.position.y = 0.03;
-const clothMat = new THREE.MeshStandardMaterial({ roughness: 0.92 });
+const laceMat = toonMat({ color: 0xffffff });
+const lace = new THREE.Mesh(M.laceGeo(boardW + 0.12, boardD + 0.12), laceMat);
+lace.position.y = 0;
+const clothMat = toonMat();
 const cloth = new THREE.Mesh(new RoundedBoxGeometry(boardW, 0.1, boardD, 4, 0.08), clothMat);
 cloth.position.y = 0.06;
 lace.receiveShadow = cloth.receiveShadow = true;
@@ -303,36 +313,53 @@ export function setTheme(id: string | null) {
     else if ((t -= hv) < wv) pts.push(new THREE.Vector3(x1 - t, 0, z1));
     else pts.push(new THREE.Vector3(x0, 0, z1 - (t - wv)));
   }
-  const path = new THREE.Mesh(M.cookieTilesGeo(pts), M.toyMat);
+  const path = toy(M.cookieTilesGeo(pts));
   path.receiveShadow = path.castShadow = true;
-  const nest = new THREE.Mesh(M.nestGeo(), M.toyMat);
+  const nest = toy(M.nestGeo());
   nest.position.set(x0 - 0.55, 0, z0 - 0.5);
   nest.rotation.y = -0.5;
   nest.castShadow = nest.receiveShadow = true;
   scene.add(path, nest);
 }
 
-// ---- decor ----
-function decor(geo: THREE.BufferGeometry, x: number, z: number, s: number, ry = 0) {
-  const m = new THREE.Mesh(geo, M.toyMat);
-  m.position.set(x, -0.04, z);
+// ---- decor: a picnic in a dessert meadow ----
+function decor(geo: THREE.BufferGeometry, x: number, z: number, s: number, ry = 0, y = -0.04) {
+  const m = toy(geo, toyMat, 0.022 / Math.max(1, s * 0.8));
+  m.position.set(x, y, z);
   m.scale.setScalar(s);
   m.rotation.y = ry;
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
+  return m;
 }
-decor(M.cupcakeGeo(0xffb3c9), -3.5, -6.6, 1.55, 0.3);
-decor(M.cupcakeGeo(0xc8f1e2), 3.5, -6.9, 1.35, -0.4);
-decor(M.jarGeo(0xff8fab, [0xff6f91, 0xffe27a, 0x7fe0c4, 0xc8a2ff]), -1.2, -7.6, 1.15, 0.2);
-decor(M.jarGeo(0x7fcfff, [0xffffff, 0x7fd8ff, 0xffa6c2]), 1.35, -8.1, 1.0, 0.4);
-decor(M.lollipopGeo(0xff8fab, 0xffffff), -5.5, -7.6, 1.5, 0.35);
-decor(M.lollipopGeo(0x9be0ff, 0xffffff), 5.6, -7.9, 1.6, -0.3);
-decor(M.lollipopGeo(0xc8a2ff, 0xffffff), 4.75, -8.7, 1.2, -0.15);
-decor(M.macaronGeo(0xffa6c2), 0.15, -6.3, 0.9, 0.2);
-decor(M.macaronGeo(0xffe28a), -1.9, -5.7, 0.75, 0.5);
-decor(M.macaronGeo(0xb8e8ff), 1.95, -5.8, 0.72, -0.3);
-decor(M.macaronGeo(0xd8c2ff), 5.3, -4.9, 0.9, 0.4);
-decor(M.macaronGeo(0xa8ecd4), -5.4, -4.7, 0.9, -0.2);
+decor(M.houseGeo(0xffc6d3, 0xfff0c2, 0xffdc8c), -3.35, -6.5, 1.5, 0.3);
+decor(M.houseGeo(0xc9f2e4, 0xffd3dc, 0xffb3c4), 3.5, -6.9, 1.3, -0.35);
+decor(M.treeGeo(0xffc9dc, 0xffe8f0), -5.6, -8.2, 1.5);
+decor(M.treeGeo(0xcfe3ff, 0xeef6ff), 5.7, -8.6, 1.6);
+decor(M.treeGeo(0xffe3a6, 0xfff6dc), -1.0, -9.2, 1.25);
+decor(M.treeGeo(0xd9ccff, 0xf1ebff), 1.5, -9.6, 1.4);
+decor(M.lollipopGeo(0xffaabf, 0xffffff), -4.9, -5.2, 0.75, 0.3);
+decor(M.lollipopGeo(0xa9dcff, 0xffffff), 5.1, -5.4, 0.8, -0.3);
+decor(M.toadstoolGeo(0xff9aa8), -1.7, -5.7, 1.0);
+decor(M.toadstoolGeo(0xffd27a), -1.15, -5.45, 0.65);
+decor(M.toadstoolGeo(0xb8a4f5), 1.75, -5.7, 0.9);
+decor(M.macaronGeo(0xffc4d4), 0.35, -5.9, 0.62, 0.2);
+decor(M.macaronGeo(0xc9f0e0), 5.25, 4.9, 0.7, 0.4);
+decor(M.toadstoolGeo(0xff9aa8), -5.0, 4.7, 0.9);
+decor(M.hillGeo(0xbfe3a0), -7.5, -13.5, 7.5, 0, -0.2);
+decor(M.hillGeo(0xd3edb4), 2.5, -15, 9, 0, -0.2);
+decor(M.hillGeo(0xb4dc98), 10.5, -13, 6.5, 0, -0.2);
+const clouds: THREE.Mesh[] = [];
+{
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+  for (const [x, y, s] of [[-5.5, 6.6, 1.2], [1.2, 7.9, 0.9], [6, 6.1, 1.35], [-1.5, 5.2, 0.7]] as const) {
+    const c = new THREE.Mesh(M.cloudPuffGeo(), mat);
+    c.position.set(x, y, -19);
+    c.scale.setScalar(s);
+    scene.add(c);
+    clouds.push(c);
+  }
+}
 
 // string lights and soft bokeh behind the counter
 const softTex = canvasTex(128, 128, (g) => {
@@ -359,7 +386,7 @@ const haloMat = new THREE.SpriteMaterial({ map: softTex, color: 0xffc66a, transp
     h.scale.setScalar(1.5);
     scene.add(h);
   }
-  scene.add(bulbs, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire), 90, 0.02, 5), new THREE.MeshStandardMaterial({ color: 0x7a4a5e })));
+  scene.add(bulbs, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire), 90, 0.02, 5), new THREE.MeshBasicMaterial({ color: 0xb08a72 })));
 }
 const bokeh: THREE.Sprite[] = [];
 {
@@ -386,30 +413,30 @@ const bokeh: THREE.Sprite[] = [];
 // ---- lobby cake stand ----
 export const lobby = new THREE.Group();
 {
-  const st = new THREE.Mesh(M.standGeo(), M.toyMat);
+  const st = toy(M.standGeo());
   st.castShadow = st.receiveShadow = true;
   lobby.add(st);
   scene.add(lobby);
 }
 
 // ---- plates, rings, glows ----
-const plateMats: THREE.MeshPhysicalMaterial[] = [];
+const plateMats: THREE.MeshToonMaterial[] = [];
 const rings: THREE.Mesh[] = [], glows: THREE.Mesh[] = [];
 export const hiRings: THREE.Mesh[] = [];
 const board = new THREE.Group();
 scene.add(board);
 {
-  const ringGeo = new THREE.TorusGeometry(0.44, 0.045, 8, 48).rotateX(Math.PI / 2);
+  const ringGeo = new THREE.TorusGeometry(0.46, 0.028, 8, 48).rotateX(Math.PI / 2);
   const hiGeo = new THREE.TorusGeometry(0.5, 0.05, 8, 48).rotateX(Math.PI / 2);
   const glowGeo = new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2);
   for (let i = 0; i < SLOTS; i++) {
     const p = slotW(i);
-    const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1 });
+    const mat = toonMat({ color: 0xffffff });
     plateMats.push(mat);
-    const plate = new THREE.Mesh(M.plateGeo, mat);
+    const plate = toy(M.plateGeo, mat, 0.016);
     plate.position.set(p.x, 0.1, p.z);
     plate.scale.set(0.86, 1, 0.86);
-    plate.receiveShadow = plate.castShadow = true;
+    plate.receiveShadow = true;
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ toneMapped: false }));
     ring.position.set(p.x, 0.2, p.z);
     const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ map: softTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -423,16 +450,16 @@ scene.add(board);
     board.add(plate, ring, glow, hi);
   }
 }
+const PLATE = [0xffffff, 0xbfe2ff, 0xdcc8ff, 0xffe59a, 0xffc9ec];
 export function setPlate(slot: number, grade: number) {
   const on = grade > 0;
-  rings[slot].visible = glows[slot].visible = on;
-  plateMats[slot].color.set(0xffffff);
+  rings[slot].visible = on;
+  glows[slot].visible = grade > 2;
+  plateMats[slot].color.setHex(PLATE[Math.max(0, grade)]);
   if (!on) return;
   const gc = new THREE.Color(GRADES[grade].color);
-  plateMats[slot].color.lerp(gc, 0.7);
-  (rings[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar(2.8);
-  rings[slot].scale.setScalar(1 + grade * 0.03);
-  (glows[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar([0, 0.45, 0.75, 1.1, 1.3][grade]);
+  (rings[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar(grade > 2 ? 1.5 : 1);
+  (glows[slot].material as THREE.MeshBasicMaterial).color.copy(gc).multiplyScalar(grade > 3 ? 0.55 : 0.4);
 }
 
 /** Range preview for the selected fairy. */
@@ -464,6 +491,10 @@ export function updateStage(dt: number, t: number) {
   if (moodK < 1) {
     moodK = Math.min(1, moodK + dt / 2.5);
     applyMood(moodFrom, moodTo, moodK);
+  }
+  for (const c of clouds) {
+    c.position.x += dt * 0.12;
+    if (c.position.x > 10) c.position.x = -10;
   }
   for (const b of bokeh) {
     b.position.y += dt * 0.12;

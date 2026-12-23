@@ -19,7 +19,7 @@ import { save } from './meta';
 import { setTune, sfx, syncAudio, unlockAudio, vibrate } from './sfx';
 import {
   S, addShake, camera, canvas, hiRings, moodForWave, params, rangeRing, render, resize, screenOf, setMood, setPlate, setQuality,
-  setShakeOn, setTheme, showScene, slotAt, slotW, toW, updateStage,
+  scene, setShakeOn, setTheme, showScene, slotAt, slotW, toW, updateStage,
 } from './stage';
 import { burst, confetti, floatText, later, shock, tween, updateVfx } from './vfx';
 
@@ -114,7 +114,7 @@ function toLobby() {
 // ----------------------------------------------------------------------------- events
 let lastBoss: EnemyKind | null = null;
 function reveal(grade: number, note = '') {
-  banner(`${GRADES[grade].name}!`, `g${grade}`, note);
+  banner(`${GRADES[grade].name}!`, `g${grade}`, note || `${grade + 1}단계로 변신`);
   sfx.reveal(grade);
 }
 function handle(e: BattleEvent) {
@@ -600,7 +600,7 @@ function renderUnitBar() {
   if (!u || !b) return;
   rangeRing.scale.setScalar(b.rangeOf(u.fam) * S);
   const g = GRADES[u.grade];
-  $('unitBar').innerHTML = `<img src="${portrait(u.fam, lookOf(u.fam), u.grade)}" alt=""><div><b style="--gc:${u.grade ? g.css : '#fff'}">${g.name} ${FAMS[u.fam].name}</b><span>공격 ${fmt(b.unitDps(u) * 10)} · ${SKILLS[u.fam].name}</span></div>
+  $('unitBar').innerHTML = `<img src="${portrait(u.fam, lookOf(u.fam), u.grade)}" alt=""><div><b style="--gc:${u.grade ? g.css : '#fff'}">${g.name} ${FAMS[u.fam].name}</b><span>${u.grade + 1}단계 · 공격 ${fmt(b.unitDps(u) * 10)}</span></div>
     ${b.partner(selected) >= 0 ? '<button id="uMerge">합성</button>' : ''}<button id="uSell">보내기 <i class="cube"></i>${SELL_SUGAR[u.grade]}</button>`;
 }
 
@@ -957,7 +957,7 @@ function tutorialSummon() {
   const slot = b!.summon({ fam: 0, slot: b!.summonN === 0 ? tut.a : tut.z });
   if (b!.summonN >= 2) {
     tut.step = 1;
-    coachTip('같은 요정 둘을 끌어서 합치면 등급이 올라요!', null, 999);
+    coachTip('똑같은 아기 요정 둘을 끌어서 합치면<br>디저트 옷을 입고 2단계가 돼요!', null, 999);
     $('finger').hidden = false;
   }
   return slot >= 0;
@@ -1130,6 +1130,9 @@ async function boot() {
   // test hook: where a board slot is on screen
   Object.assign(window, {
     __net: net,
+    __scene: scene,
+    __portrait: portrait,
+    __enemy: enemyPortrait,
     __slot: (i: number) => {
       const sp = screenOf(slotW(i).setY(0.1)), r = canvas.getBoundingClientRect();
       return { x: r.left + (sp.x / 100) * r.width, y: r.top + (sp.y / 100) * r.height };

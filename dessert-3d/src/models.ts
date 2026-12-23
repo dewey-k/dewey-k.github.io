@@ -1,85 +1,8 @@
-// Procedural "vinyl toy" models. Each character is merged into one vertex-coloured
-// geometry (one draw call) plus a few separately animated parts (wings, legs, crown).
+// Enemies, board pieces, scenery and hats, all drawn in the storybook style of toon.ts.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { EnemyKind } from './data';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
-class Builder {
-  private parts: THREE.BufferGeometry[] = [];
-  add(geo: THREE.BufferGeometry, color: number, pos: THREE.Vector3, rot = V(0, 0, 0), scale = V(1, 1, 1)) {
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    g.deleteAttribute('uv');
-    const m = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(new THREE.Euler(rot.x, rot.y, rot.z, 'YXZ')), scale);
-    g.applyMatrix4(m);
-    const c = new THREE.Color(color);
-    const n = g.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    this.parts.push(g);
-    return this;
-  }
-  build() {
-    const g = mergeGeometries(this.parts, false)!;
-    g.computeBoundingSphere();
-    return g;
-  }
-}
-
-// shared materials -------------------------------------------------------------
-export const toyMat = new THREE.MeshPhysicalMaterial({
-  vertexColors: true, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.28, sheen: 0.4, sheenRoughness: 0.6,
-});
-export const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffc23a, metalness: 1, roughness: 0.22, clearcoat: 1 });
-export const jellyMat = new THREE.MeshPhysicalMaterial({
-  vertexColors: true, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.88,
-});
-export const wingMat = new THREE.MeshPhysicalMaterial({
-  color: 0xeaf3ff, transparent: true, opacity: 0.8, roughness: 0.15, iridescence: 1, iridescenceIOR: 1.6,
-  side: THREE.DoubleSide, depthWrite: false,
-});
-
-const sph = (r: number, w = 28, h = 20) => new THREE.SphereGeometry(r, w, h);
-
-// face --------------------------------------------------------------------------
-type SurfZ = (x: number, y: number) => number;
-const INK = 0x2b1a22;
-
-function face(b: Builder, fz: SurfZ, cy: number, s = 1, wink = false) {
-  const put = (x: number, y: number, inset: number) => {
-    const z = fz(x, y) - inset;
-    return { p: V(x, y, z), ry: Math.atan2(x, Math.max(0.05, z)) };
-  };
-  for (const side of [-1, 1]) {
-    const ex = 0.155 * s * side;
-    const ey = cy + 0.035 * s;
-    const e = put(ex, ey, 0.03 * s);
-    if (wink && side === 1) {
-      b.add(new THREE.TorusGeometry(0.06 * s, 0.017 * s, 6, 14, Math.PI), INK, V(e.p.x, ey - 0.02 * s, e.p.z + 0.02 * s), V(0, e.ry, 0));
-      continue;
-    }
-    b.add(sph(0.1 * s, 20, 16), INK, e.p, V(0, e.ry, 0), V(0.82, 1.08, 0.55));
-    const h1 = put(ex + 0.03 * s, ey + 0.045 * s, -0.025 * s);
-    b.add(sph(0.034 * s, 12, 10), 0xffffff, h1.p);
-    const h2 = put(ex - 0.03 * s, ey - 0.035 * s, -0.02 * s);
-    b.add(sph(0.016 * s, 10, 8), 0xffffff, h2.p);
-    const bl = put(0.285 * s * side, cy - 0.075 * s, 0.035 * s);
-    b.add(sph(0.075 * s, 18, 12), 0xff8fab, bl.p, V(0, bl.ry, 0), V(1, 0.58, 0.3));
-  }
-  const m = put(0, cy - 0.085 * s, 0.006 * s);
-  b.add(new THREE.TorusGeometry(0.05 * s, 0.017 * s, 6, 14, Math.PI), INK, m.p, V(0, 0, Math.PI));
-  b.add(sph(0.032 * s, 12, 8), 0xff5c7a, V(m.p.x, m.p.y - 0.03 * s, m.p.z - 0.008 * s), V(0, 0, 0), V(1, 0.6, 0.5));
-}
-
-function limbs(b: Builder, body: number, foot: number, armX: number, armY: number) {
-  for (const side of [-1, 1]) {
-    b.add(sph(0.085, 16, 12), foot, V(0.15 * side, 0.045, 0.06), V(0, 0, 0), V(1, 0.6, 1.35));
-    b.add(sph(0.07, 16, 12), body, V(armX * side, armY, 0.06), V(0, 0, 0.5 * side), V(0.8, 1.15, 0.8));
-  }
-}
+import type { EnemyKind } from './data';
+import { Builder, INK, V, sph } from './toon';
 
 function latheR(pts: THREE.Vector2[]) {
   return (y: number) => {
@@ -93,141 +16,27 @@ function latheR(pts: THREE.Vector2[]) {
 
 function smoothProfile(raw: [number, number][]) {
   const curve = new THREE.SplineCurve(raw.map(([x, y]) => new THREE.Vector2(x, y)));
-  return curve.getPoints(28);
+  return curve.getPoints(16);
 }
-
-// families ------------------------------------------------------------------------
-function strawberry() {
-  const b = new Builder();
-  const prof = smoothProfile([[0.001, 0.03], [0.2, 0.08], [0.39, 0.22], [0.48, 0.42], [0.47, 0.6], [0.39, 0.76], [0.22, 0.87], [0.001, 0.9]]);
-  const r = latheR(prof);
-  b.add(new THREE.LatheGeometry(prof, 40), 0xff4d6d, V(0, 0, 0));
-  // seeds (golden-angle spiral, kept off the face)
-  for (let i = 0; i < 46; i++) {
-    const y = 0.14 + (i / 46) * 0.66;
-    const th = i * 2.39996;
-    if (Math.cos(th) > 0.35 && y > 0.3 && y < 0.7) continue;
-    const rr = r(y);
-    b.add(sph(0.024, 8, 6), 0xffe9a0, V(Math.sin(th) * rr, y, Math.cos(th) * rr), V(0, th, 0), V(0.9, 1.4, 0.5));
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    b.add(sph(0.1, 14, 10), 0x4cc46a, V(Math.sin(a) * 0.13, 0.875, Math.cos(a) * 0.13), V(0.5, a, 0), V(0.85, 0.28, 1.9));
-  }
-  b.add(new THREE.CylinderGeometry(0.03, 0.04, 0.15, 10), 0x3aa857, V(0.02, 0.96, 0), V(0, 0, -0.25));
-  face(b, (x, y) => Math.sqrt(Math.max(0, r(y) ** 2 - x * x)), 0.47);
-  limbs(b, 0xff4d6d, 0xd8345a, 0.47, 0.4);
-  return b.build();
-}
-
-function lemon() {
-  const b = new Builder();
-  const R = 0.42, sx = 1.13, sy = 0.95, cy = 0.46;
-  b.add(sph(R, 40, 28), 0xffd84a, V(0, cy, 0), V(0, 0, 0), V(sx, sy, 0.95));
-  for (const s of [-1, 1]) b.add(sph(0.09, 14, 10), 0xffcc2e, V(s * 0.49, cy + 0.02, 0), V(0, 0, 0), V(1.5, 0.75, 0.75));
-  b.add(sph(0.12, 16, 10), 0x5ccf72, V(0.1, 0.86, -0.02), V(0.2, 0.3, -0.5), V(1.5, 0.22, 0.7));
-  b.add(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 8), 0x3aa857, V(0, 0.86, 0));
-  face(b, (x, y) => {
-    const u = x / (R * sx), v = (y - cy) / (R * sy);
-    return 0.95 * R * Math.sqrt(Math.max(0, 1 - u * u - v * v));
-  }, cy, 1, true);
-  limbs(b, 0xffd84a, 0xe8b020, 0.5, 0.36);
-  return b.build();
-}
-
-function mint() {
-  const b = new Builder();
-  const cone = new THREE.ConeGeometry(0.25, 0.48, 28, 1, true);
-  b.add(cone, 0xe2a560, V(0, 0.26, 0), V(Math.PI, 0, 0));
-  for (let i = 0; i < 3; i++) {
-    const y = 0.14 + i * 0.12;
-    const rr = 0.25 * ((y - 0.02) / 0.48);
-    b.add(new THREE.TorusGeometry(rr, 0.012, 6, 28), 0xbf8240, V(0, y, 0), V(Math.PI / 2, 0, 0));
-  }
-  const cy = 0.68, R = 0.37;
-  b.add(sph(R, 40, 28), 0xa6ecd4, V(0, cy, 0));
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    b.add(sph(0.085, 14, 10), 0xa6ecd4, V(Math.sin(a) * 0.33, 0.47, Math.cos(a) * 0.33), V(0, 0, 0), V(1, 1.25, 1));
-  }
-  for (let i = 0; i < 22; i++) {
-    const th = i * 2.39996, y = cy - 0.2 + (i / 22) * 0.52;
-    if (Math.cos(th) > 0.3 && y > cy - 0.18 && y < cy + 0.14) continue;
-    const rr = Math.sqrt(Math.max(0, R * R - (y - cy) ** 2)) + 0.004;
-    b.add(new RoundedBoxGeometry(0.05, 0.035, 0.05, 1, 0.012), 0x4a2a1f, V(Math.sin(th) * rr, y, Math.cos(th) * rr), V(0.4, th, 0.3));
-  }
-  face(b, (x, y) => Math.sqrt(Math.max(0, R * R - x * x - (y - cy) ** 2)), cy - 0.02, 0.92);
-  for (const s of [-1, 1]) b.add(sph(0.065, 14, 10), 0xa6ecd4, V(0.38 * s, 0.6, 0.05), V(0, 0, 0.5 * s), V(0.8, 1.1, 0.8));
-  return b.build();
-}
-
-function choco() {
-  const b = new Builder();
-  const R = 0.43;
-  b.add(new THREE.CylinderGeometry(R, R, 0.5, 40), 0x7a4330, V(0, 0.27, 0));
-  b.add(new THREE.TorusGeometry(R, 0.035, 8, 40), 0xfff1dc, V(0, 0.1, 0), V(Math.PI / 2, 0, 0));
-  b.add(new THREE.CylinderGeometry(R + 0.035, R + 0.03, 0.09, 40), 0xfff4e6, V(0, 0.55, 0));
-  b.add(sph(R + 0.035, 40, 10, ), 0xfff4e6, V(0, 0.595, 0), V(0, 0, 0), V(1, 0.18, 1));
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    if (Math.cos(a) > 0.55) continue;
-    const len = 0.05 + ((i * 37) % 7) * 0.018;
-    b.add(new THREE.CapsuleGeometry(0.04, len, 4, 10), 0xfff4e6, V(Math.sin(a) * (R + 0.02), 0.5 - len / 2, Math.cos(a) * (R + 0.02)));
-  }
-  b.add(sph(0.1, 20, 16), 0xe8203a, V(0, 0.73, 0));
-  b.add(sph(0.03, 8, 6), 0xffffff, V(0.04, 0.78, 0.06));
-  b.add(new THREE.CylinderGeometry(0.012, 0.014, 0.16, 6), 0x3aa857, V(0.04, 0.85, 0), V(0, 0, -0.4));
-  face(b, (x) => Math.sqrt(Math.max(0, R * R - x * x)), 0.34);
-  limbs(b, 0x7a4330, 0x5e331f, 0.45, 0.3);
-  return b.build();
-}
-
-export const famGeos: THREE.BufferGeometry[] = [strawberry(), lemon(), mint(), choco()];
-
-// wings ---------------------------------------------------------------------------
-const wingShape = new THREE.Shape();
-wingShape.moveTo(0, 0);
-wingShape.bezierCurveTo(0.12, 0.22, 0.42, 0.34, 0.42, 0.14);
-wingShape.bezierCurveTo(0.42, 0.02, 0.24, -0.04, 0.3, -0.14);
-wingShape.bezierCurveTo(0.22, -0.26, 0.04, -0.14, 0, 0);
-export const wingGeo = new THREE.ShapeGeometry(wingShape, 24);
-
-// crown ---------------------------------------------------------------------------
-export const crownGeo = (() => {
-  const parts: THREE.BufferGeometry[] = [];
-  const base = new THREE.CylinderGeometry(0.17, 0.15, 0.1, 28, 1, true);
-  parts.push(base.toNonIndexed());
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const c = new THREE.ConeGeometry(0.05, 0.13, 10).toNonIndexed();
-    c.translate(Math.sin(a) * 0.16, 0.11, Math.cos(a) * 0.16);
-    parts.push(c);
-    const s = new THREE.SphereGeometry(0.03, 10, 8).toNonIndexed();
-    s.translate(Math.sin(a) * 0.16, 0.18, Math.cos(a) * 0.16);
-    parts.push(s);
-  }
-  parts.forEach((p) => p.deleteAttribute('uv'));
-  return mergeGeometries(parts)!;
-})();
 
 // enemies ---------------------------------------------------------------------------
 // Every enemy faces +z and stands about 0.9 tall. `legs` waggle while walking; bees get flapping wings instead.
 export interface EnemyModel { body: THREE.BufferGeometry; legs?: THREE.BufferGeometry; wings?: number; hover?: number; scale: number; bar: number; jelly?: boolean }
 
-function enemyFace(b: Builder, y: number, z: number, s = 1, brow = 0, cheek = 0xff8fab) {
+/** Dot eyes, rosy cheeks, a tiny mouth. `brow` tilts the brows: positive looks cross. */
+function enemyFace(b: Builder, y: number, z: number, s = 1, brow = 0, cheek = 0xff9fae, flat = false) {
   for (const k of [-1, 1]) {
-    b.add(sph(0.08 * s, 16, 12), 0xffffff, V(0.12 * s * k, y, z), V(0, 0.3 * k, 0), V(1, 1.08, 0.55));
-    b.add(sph(0.046 * s, 12, 10), INK, V(0.115 * s * k, y - 0.008 * s, z + 0.036 * s), V(0, 0, 0), V(1, 1.1, 0.5));
-    b.add(sph(0.016 * s, 8, 6), 0xffffff, V(0.1 * s * k + 0.012 * s, y + 0.018 * s, z + 0.062 * s));
-    b.add(sph(0.055 * s, 12, 8), cheek, V(0.21 * s * k, y - 0.1 * s, z - 0.04 * s), V(0, 0.6 * k, 0), V(1, 0.6, 0.3));
-    if (brow) b.add(new THREE.CapsuleGeometry(0.015 * s, 0.09 * s, 3, 6), INK, V(0.12 * s * k, y + 0.115 * s, z + 0.02 * s), V(0, 0, Math.PI / 2 + brow * k));
+    b.dot(sph(0.056 * s, 16, 12), INK, V(0.125 * s * k, y, z + 0.012), V(0, 0.3 * k, 0), V(0.92, 1.2, 0.45));
+    b.dot(sph(0.019 * s, 8, 6), 0xffffff, V(0.125 * s * k + 0.014 * s, y + 0.026 * s, z + 0.036 * s));
+    b.dot(sph(0.058 * s, 12, 8), cheek, V(0.215 * s * k, y - 0.085 * s, z - 0.035 * s), V(0, 0.6 * k, 0), V(1, 0.62, 0.3));
+    if (brow) b.dot(new THREE.CapsuleGeometry(0.014 * s, 0.075 * s, 3, 6), INK, V(0.125 * s * k, y + 0.11 * s, z + 0.012 * s), V(0, 0.2 * k, Math.PI / 2 + brow * k));
   }
-  b.add(new THREE.TorusGeometry(0.042 * s, 0.013 * s, 6, 12, Math.PI), INK, V(0, y - 0.1 * s, z + 0.03 * s), V(0, 0, Math.PI));
+  b.dot(new THREE.TorusGeometry(0.03 * s, 0.011 * s, 6, 12, Math.PI), INK, V(0, y - 0.065 * s, z + (flat ? 0.05 : 0.026) * s), V(0, 0, brow > 0 ? 0 : Math.PI));
 }
 function antennae(b: Builder, y: number, z: number, tip: number, s = 1) {
   for (const k of [-1, 1]) {
     const c = new THREE.CatmullRomCurve3([V(0.08 * k * s, y, z), V(0.16 * k * s, y + 0.18 * s, z + 0.06 * s), V(0.24 * k * s, y + 0.24 * s, z + 0.2 * s)]);
-    b.add(new THREE.TubeGeometry(c, 8, 0.016 * s, 6), 0x2a1830, V(0, 0, 0));
+    b.dot(new THREE.TubeGeometry(c, 8, 0.02 * s, 8), 0x5d4668, V(0, 0, 0));
     b.add(sph(0.05 * s, 12, 8), tip, V(0.24 * k * s, y + 0.24 * s, z + 0.2 * s));
   }
 }
@@ -251,11 +60,11 @@ function legsGeo(color: number, w = 0.18, s = 1) {
 
 function ant() {
   const b = new Builder();
-  const P = 0x8a5ad0, PD = 0x6c40b0;
+  const P = 0xb9a0ee, PD = 0xa287de;
   b.add(sph(0.3, 24, 16), PD, V(0, 0.33, -0.4), V(-0.3, 0, 0), V(1, 0.88, 1.2));
   b.add(sph(0.15, 16, 10), P, V(0, 0.3, -0.06));
   b.add(sph(0.3, 28, 20), P, V(0, 0.44, 0.27));
-  b.add(new THREE.CylinderGeometry(0.306, 0.306, 0.13, 28, 1, true), 0x2a1830, V(0, 0.48, 0.27)); // burglar mask
+  b.add(new THREE.CylinderGeometry(0.306, 0.306, 0.13, 28, 1, true), 0x5d4668, V(0, 0.48, 0.27)); // burglar mask
   enemyFace(b, 0.48, 0.53);
   antennae(b, 0.68, 0.3, 0xff8fc8);
   b.add(new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.05), 0xffffff, V(0, 0.72, -0.36), V(0.3, 0.5, 0.1)); // stolen sugar
@@ -264,7 +73,7 @@ function ant() {
 }
 function runner() {
   const b = new Builder();
-  const P = 0xff7a3c, PD = 0xe0521e;
+  const P = 0xffb07a, PD = 0xf79560;
   b.add(sph(0.24, 22, 14), PD, V(0, 0.32, -0.42), V(-0.15, 0, 0), V(0.85, 0.8, 1.55));
   b.add(sph(0.13, 14, 10), P, V(0, 0.32, -0.04));
   b.add(sph(0.27, 26, 18), P, V(0, 0.42, 0.26), V(0, 0, 0), V(1, 0.95, 1.05));
@@ -280,7 +89,7 @@ function runner() {
 }
 function swarm() {
   const b = new Builder();
-  const P = 0xff9ec4, PD = 0xf277a8;
+  const P = 0xffc4da, PD = 0xffa9c8;
   b.add(sph(0.2, 16, 12), PD, V(0, 0.24, -0.26), V(-0.2, 0, 0), V(1, 0.9, 1.1));
   b.add(sph(0.33, 22, 16), P, V(0, 0.42, 0.14), V(0, 0, 0), V(1, 0.95, 0.95));
   enemyFace(b, 0.44, 0.43, 1.1);
@@ -302,7 +111,7 @@ function snailParts(b: Builder, body: number, shell: number, top: number) {
 }
 function snail() {
   const b = new Builder();
-  snailParts(b, 0x9fdcc8, 0xffffff, 0x5fb89c);
+  snailParts(b, 0xbfeadb, 0xffffff, 0x5fb89c);
   b.add(new RoundedBoxGeometry(0.57, 0.08, 0.57, 2, 0.03), 0xb9d4ff, V(0, 0.5, -0.16), V(0, 0.4, 0));
   b.add(new RoundedBoxGeometry(0.41, 0.07, 0.41, 2, 0.03), 0xffc6d8, V(0.02, 0.86, -0.17), V(0, 0.9, 0));
   return b.build();
@@ -319,7 +128,7 @@ function beeParts(b: Builder, main: number, stripe: number) {
 }
 function bee() {
   const b = new Builder();
-  beeParts(b, 0xffd23f, 0x5a3520);
+  beeParts(b, 0xffe07a, 0x8a6250);
   b.add(new RoundedBoxGeometry(0.3, 0.15, 0.13, 3, 0.04), 0xffffff, V(0, 0.79, 0.1), V(-0.25, 0, 0)); // nurse cap
   for (const k of [-1, 1]) b.add(sph(0.032, 10, 8), 0xff5c8a, V(0.022 * k, 0.81, 0.165));
   b.add(new THREE.ConeGeometry(0.044, 0.06, 10), 0xff5c8a, V(0, 0.775, 0.165), V(Math.PI, 0, 0));
@@ -328,39 +137,38 @@ function bee() {
 function jellyParts(b: Builder, main: number, light: number, s = 1) {
   const prof = smoothProfile([[0.001, 0.02], [0.4, 0.03], [0.45, 0.14], [0.4, 0.38], [0.27, 0.58], [0.001, 0.66]]);
   b.add(new THREE.LatheGeometry(prof, 32), main, V(0, 0, 0), V(0, 0, 0), V(s, s, s));
-  b.add(sph(0.1, 14, 10), light, V(-0.18 * s, 0.5 * s, 0.14 * s), V(0, 0, 0.5), V(0.8 * s, 1.2 * s, 0.5 * s));
+  b.dot(sph(0.1, 14, 10), light, V(-0.18 * s, 0.5 * s, 0.14 * s), V(0, 0, 0.5), V(0.8 * s, 1.2 * s, 0.5 * s));
   const r = latheR(prof);
   const z = Math.sqrt(Math.max(0, r(0.3) ** 2 - 0.012));
-  enemyFace(b, 0.31 * s, (z - 0.012) * s, 1.05 * s);
+  enemyFace(b, 0.31 * s, (z + 0.004) * s, 1.05 * s, 0, 0xff9fae, true);
 }
 function jelly() {
   const b = new Builder();
-  jellyParts(b, 0x7be07a, 0xe4ffd9);
+  jellyParts(b, 0xaeeb9f, 0xe4ffd9);
   b.add(sph(0.075, 14, 10), 0xe8203a, V(0, 0.71, 0));
   b.add(new THREE.CylinderGeometry(0.01, 0.012, 0.12, 6), 0x3aa857, V(0.03, 0.8, 0), V(0, 0, -0.4));
   return b.build();
 }
 function jellet() {
   const b = new Builder();
-  jellyParts(b, 0xb4f08a, 0xf2ffe4);
+  jellyParts(b, 0xcff5b0, 0xf2ffe4);
   return b.build();
 }
 // bosses
 function king() {
   const b = new Builder();
-  const P = 0x7a48c8, PD = 0x5a2fa0;
+  const P = 0xa98cea, PD = 0x8f70d8;
   b.add(sph(0.3, 24, 16), PD, V(0, 0.33, -0.4), V(-0.3, 0, 0), V(1, 0.88, 1.2));
-  capeOn(b, 0xe0355a, 0xfff4e6, 0.42, -0.24, 0.9);
+  capeOn(b, 0xff7f94, 0xfff4e6, 0.42, -0.24, 0.9);
   b.add(sph(0.32, 28, 20), P, V(0, 0.48, 0.27));
   enemyFace(b, 0.5, 0.55, 1.05, 0.4);
-  for (const k of [-1, 1]) b.add(sph(0.075, 14, 8), 0x3a2038, V(0.075 * k, 0.4, 0.6), V(0, 0.2 * k, 0.35 * k), V(1.35, 0.5, 0.5)); // moustache
-  antennae(b, 0.7, 0.3, 0xffc23a);
+  for (const k of [-1, 1]) b.add(sph(0.075, 14, 8), 0x6b4a5e, V(0.075 * k, 0.4, 0.6), V(0, 0.2 * k, 0.35 * k), V(1.35, 0.5, 0.5)); // moustache
   crownOn(b, 0.83, 0.24, 1.15);
   return b.build();
 }
 function shell() {
   const b = new Builder();
-  snailParts(b, 0xb7a6f0, 0xffe9b8, 0x7d63d8);
+  snailParts(b, 0xc9bcf7, 0xffe9b8, 0x7d63d8);
   b.add(new RoundedBoxGeometry(0.58, 0.1, 0.58, 2, 0.03), 0xffc23a, V(0, 0.5, -0.16), V(0, 0.4, 0));
   b.add(new RoundedBoxGeometry(0.42, 0.09, 0.42, 2, 0.03), 0xffc23a, V(0.02, 0.86, -0.17), V(0, 0.9, 0));
   b.add(new RoundedBoxGeometry(0.24, 0.2, 0.24, 3, 0.05), 0xffe9b8, V(0, 1.1, -0.18), V(0, 0.2, 0));
@@ -370,32 +178,32 @@ function shell() {
 }
 function hive() {
   const b = new Builder();
-  beeParts(b, 0xffb92c, 0x6b3a1c);
+  beeParts(b, 0xffd062, 0x8a5c40);
   b.add(new THREE.TorusGeometry(0.25, 0.085, 10, 26), 0xfff4e6, V(0, 0.36, 0.13), V(-0.15, 0, 0));
   crownOn(b, 0.79, 0.05, 1.05, 0x7fd8ff);
   return b.build();
 }
 function blob() {
   const b = new Builder();
-  jellyParts(b, 0xff7fc0, 0xffe4f3);
-  crownOn(b, 0.68, 0, 1.05, 0x7be07a);
+  jellyParts(b, 0xffa8d4, 0xffe4f3);
+  crownOn(b, 0.68, 0, 1.05, 0xaeeb9f);
   const c = [0xffe27a, 0x7fd8ff, 0xc8a2ff, 0x9be15d];
   for (let i = 0; i < 9; i++) {
     const a = 0.9 + (i / 9) * (Math.PI * 2 - 1.8);
-    b.add(sph(0.05, 10, 8), c[i % 4], V(Math.sin(a) * 0.43, 0.13 + (i % 3) * 0.09, Math.cos(a) * 0.43));
+    b.dot(sph(0.05, 10, 8), c[i % 4], V(Math.sin(a) * 0.43, 0.13 + (i % 3) * 0.09, Math.cos(a) * 0.43));
   }
   return b.build();
 }
 function knight() {
   const b = new Builder();
-  b.add(new THREE.SphereGeometry(0.42, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0xf0384f, V(0, 0.16, -0.12), V(0, 0, 0), V(1, 1.02, 1.1));
-  b.add(new THREE.CylinderGeometry(0.42, 0.38, 0.1, 30), 0x2a1c28, V(0, 0.12, -0.12), V(0, 0, 0), V(1, 1, 1.1));
-  b.add(new THREE.TorusGeometry(0.425, 0.014, 6, 30, Math.PI), 0x2a1c28, V(0, 0.16, -0.12), V(0, Math.PI / 2, 0), V(1.1, 1.02, 1));
+  b.add(new THREE.SphereGeometry(0.42, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0xff7a88, V(0, 0.16, -0.12), V(0, 0, 0), V(1, 1.02, 1.1));
+  b.add(new THREE.CylinderGeometry(0.42, 0.38, 0.1, 30), 0x5d4450, V(0, 0.12, -0.12), V(0, 0, 0), V(1, 1, 1.1));
+  b.add(new THREE.TorusGeometry(0.425, 0.014, 6, 30, Math.PI), 0x5d4450, V(0, 0.16, -0.12), V(0, Math.PI / 2, 0), V(1.1, 1.02, 1));
   for (const [a, y] of [[0.8, 0.34], [2.3, 0.34], [1.55, 0.44], [-0.8, 0.34], [-2.3, 0.34], [-1.55, 0.44]] as const) {
     const r = 0.42 * Math.sqrt(1 - ((y - 0.16) / 0.43) ** 2);
-    b.add(sph(0.075, 12, 8), 0x2a1c28, V(Math.sin(a) * r, y, -0.12 + Math.cos(a) * r * 1.1), V(0, a, 0), V(1, 1, 0.35));
+    b.dot(sph(0.075, 12, 8), 0x5d4450, V(Math.sin(a) * r, y, -0.12 + Math.cos(a) * r * 1.1), V(0, a, 0), V(1, 1, 0.35));
   }
-  b.add(sph(0.25, 24, 16), 0x3d2a3a, V(0, 0.36, 0.36));
+  b.add(sph(0.25, 24, 16), 0xf3d9c4, V(0, 0.36, 0.36));
   enemyFace(b, 0.34, 0.57, 0.9, 0.45);
   b.add(new THREE.SphereGeometry(0.272, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.4), 0xd4dcec, V(0, 0.38, 0.35)); // helmet
   b.add(new THREE.TorusGeometry(0.262, 0.026, 6, 24), 0xffc23a, V(0, 0.45, 0.35), V(Math.PI / 2, 0, 0));
@@ -406,7 +214,7 @@ function knight() {
 }
 function queen() {
   const b = new Builder();
-  const P = 0xc2459a, PD = 0x8e2c7c;
+  const P = 0xe88fc6, PD = 0xc970ae;
   b.add(sph(0.4, 28, 18), PD, V(0, 0.42, -0.5), V(-0.35, 0, 0), V(1, 0.95, 1.25));
   for (let i = 0; i < 3; i++) b.add(new THREE.TorusGeometry(0.385 - i * 0.05, 0.022, 6, 30), 0xffc23a, V(0, 0.44 + i * 0.03, -0.46 - i * 0.16), V(-0.35, 0, 0));
   b.add(sph(0.17, 16, 12), P, V(0, 0.36, -0.05));
@@ -414,58 +222,53 @@ function queen() {
   b.add(sph(0.32, 28, 20), P, V(0, 0.56, 0.27));
   enemyFace(b, 0.57, 0.55, 1.08, -0.3, 0xffb3d8);
   for (const k of [-1, 1]) b.add(new THREE.CapsuleGeometry(0.012, 0.06, 3, 6), INK, V(0.215 * k, 0.65, 0.52), V(0, 0, -0.9 * k)); // lashes
-  antennae(b, 0.8, 0.3, 0xffe27a);
   crownOn(b, 0.92, 0.22, 1.35, 0x7fd8ff);
   b.add(sph(0.06, 12, 10), 0xff5c8a, V(0, 0.96, 0.45), V(0, 0, 0), V(1, 1.3, 0.6));
   return b.build();
 }
 
 export const ENEMY_MODELS: Record<EnemyKind, EnemyModel> = {
-  ant: { body: ant(), legs: legsGeo(0x4b2c78), scale: 0.85, bar: 1.2 },
-  runner: { body: runner(), legs: legsGeo(0x7a2c14), scale: 0.78, bar: 1.05 },
-  swarm: { body: swarm(), legs: legsGeo(0x9a3f6c, 0.14, 0.8), scale: 0.56, bar: 0.8 },
+  ant: { body: ant(), legs: legsGeo(0x8a72c0), scale: 0.85, bar: 1.2 },
+  runner: { body: runner(), legs: legsGeo(0xc9764a), scale: 0.78, bar: 1.05 },
+  swarm: { body: swarm(), legs: legsGeo(0xe08fb0, 0.14, 0.8), scale: 0.56, bar: 0.8 },
   snail: { body: snail(), scale: 0.92, bar: 1.35 },
   bee: { body: bee(), wings: 1.1, hover: 0.34, scale: 0.82, bar: 1.5 },
   jelly: { body: jelly(), scale: 0.9, bar: 1.15, jelly: true },
   jellet: { body: jellet(), scale: 0.52, bar: 0.75, jelly: true },
-  king: { body: king(), legs: legsGeo(0x3a2064), scale: 1.65, bar: 2.2 },
+  king: { body: king(), legs: legsGeo(0x7a62b8), scale: 1.65, bar: 2.2 },
   shell: { body: shell(), scale: 1.6, bar: 2.35 },
   hive: { body: hive(), wings: 1.35, hover: 0.4, scale: 1.65, bar: 2.5 },
   blob: { body: blob(), scale: 1.8, bar: 2.1, jelly: true },
-  knight: { body: knight(), legs: legsGeo(0x2a1c28, 0.3), scale: 1.7, bar: 1.9 },
-  queen: { body: queen(), legs: legsGeo(0x5e1c52), scale: 1.75, bar: 2.6 },
+  knight: { body: knight(), legs: legsGeo(0x5d4450, 0.3), scale: 1.7, bar: 1.9 },
+  queen: { body: queen(), legs: legsGeo(0xa85a92), scale: 1.75, bar: 2.6 },
 };
-
-// grade costume ------------------------------------------------------------------------
-/** A little cape for legendary and mythic fairies; coloured through its material. */
-export const capeGeo = (() => {
-  const g = new THREE.CylinderGeometry(0.3, 0.56, 0.62, 24, 6, true, Math.PI * 0.62, Math.PI * 0.76);
-  const p = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i));
-    const k = (0.31 - y) / 0.62; // 0 at the collar, 1 at the hem
-    const f = 1 + Math.sin(a * 11) * 0.07 * k;
-    p.setXYZ(i, p.getX(i) * f, y + Math.cos(a * 11) * 0.02 * k, p.getZ(i) * f);
-  }
-  g.computeVertexNormals();
-  return g;
-})();
 
 // board pieces -----------------------------------------------------------------------
 export const plateGeo = (() => {
   const prof = smoothProfile([[0.001, 0], [0.42, 0.0], [0.52, 0.03], [0.6, 0.085], [0.57, 0.095], [0.46, 0.05], [0.001, 0.045]]);
-  return new THREE.LatheGeometry(prof, 48);
+  return new THREE.LatheGeometry(prof, 36);
 })();
+
+/** Scalloped lace edge of the picnic cloth. */
+export function laceGeo(w: number, d: number) {
+  const sh = new THREE.Shape(), r = 0.17, nx = Math.round(w / (r * 2)), nz = Math.round(d / (r * 2)), sx = w / nx, sz = d / nz;
+  sh.moveTo(-w / 2, -d / 2);
+  for (let i = 0; i < nx; i++) sh.absarc(-w / 2 + sx * (i + 0.5), -d / 2, sx / 2, Math.PI, 0, false);
+  for (let i = 0; i < nz; i++) sh.absarc(w / 2, -d / 2 + sz * (i + 0.5), sz / 2, -Math.PI / 2, Math.PI / 2, false);
+  for (let i = 0; i < nx; i++) sh.absarc(w / 2 - sx * (i + 0.5), d / 2, sx / 2, 0, Math.PI, false);
+  for (let i = 0; i < nz; i++) sh.absarc(-w / 2, d / 2 - sz * (i + 0.5), sz / 2, Math.PI / 2, Math.PI * 1.5, false);
+  return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false, curveSegments: 8 }).rotateX(-Math.PI / 2);
+}
 
 export function cookieTilesGeo(points: THREE.Vector3[]) {
   const b = new Builder();
   points.forEach((p, i) => {
     const rot = ((i * 47) % 10) / 10 - 0.5;
-    b.add(new RoundedBoxGeometry(0.74, 0.16, 0.74, 3, 0.07), 0xe4a85c, V(p.x, 0.06, p.z), V(0, rot * 0.25, 0));
-    b.add(new RoundedBoxGeometry(0.66, 0.04, 0.66, 2, 0.02), 0xf2c27e, V(p.x, 0.14, p.z), V(0, rot * 0.25, 0));
+    b.add(new RoundedBoxGeometry(0.74, 0.16, 0.74, 2, 0.07), 0xf0c98f, V(p.x, 0.06, p.z), V(0, rot * 0.25, 0));
+    b.add(new RoundedBoxGeometry(0.66, 0.04, 0.66, 1, 0.02), 0xfbdcaa, V(p.x, 0.14, p.z), V(0, rot * 0.25, 0));
     for (let k = 0; k < 3; k++) {
       const a = i * 1.7 + k * 2.1;
-      b.add(sph(0.05, 10, 8), 0x5a2e22, V(p.x + Math.cos(a) * 0.2, 0.16, p.z + Math.sin(a) * 0.2), V(0, 0, 0), V(1, 0.55, 1));
+      b.dot(sph(0.05, 10, 8), 0x8a5a42, V(p.x + Math.cos(a) * 0.2, 0.16, p.z + Math.sin(a) * 0.2), V(0, 0, 0), V(1, 0.55, 1));
     }
   });
   return b.build();
@@ -487,7 +290,7 @@ export function cupcakeGeo(top: number) {
   for (let i = 0; i < 16; i++) {
     const a = i * 2.4, y = 0.52 + (i % 4) * 0.08, rr = 0.36 - (i % 4) * 0.07;
     const cols = [0xffffff, 0x7fe0c4, 0xffd94a, 0x58b4ff];
-    b.add(new THREE.CapsuleGeometry(0.018, 0.05, 2, 6), cols[i % 4], V(Math.sin(a) * rr, y, Math.cos(a) * rr), V(1, a, 0.5));
+    b.dot(new THREE.CapsuleGeometry(0.018, 0.05, 2, 6), cols[i % 4], V(Math.sin(a) * rr, y, Math.cos(a) * rr), V(1, a, 0.5));
   }
   return b.build();
 }
@@ -512,6 +315,55 @@ export function standGeo() {
   }
   return b.build();
 }
+// scenery ------------------------------------------------------------------------------
+export function hillGeo(color: number) {
+  return new Builder().add(sph(1, 40, 20), color, V(0, 0, 0), V(0, 0, 0), V(1, 0.42, 0.6)).build();
+}
+/** Cotton-candy tree. */
+export function treeGeo(color: number, light: number) {
+  const b = new Builder();
+  b.add(new THREE.CylinderGeometry(0.09, 0.14, 0.7, 14), 0xe6bd94, V(0, 0.35, 0));
+  for (const [x, y, z, r] of [[0, 1.12, 0, 0.5], [-0.38, 0.92, 0.05, 0.34], [0.38, 0.94, 0.05, 0.33], [0.05, 0.86, 0.28, 0.34]] as const) b.add(sph(r, 24, 16), color, V(x, y, z));
+  b.dot(sph(0.12, 14, 10), light, V(-0.2, 1.4, 0.36), V(0, 0, 0.5), V(1.4, 0.8, 0.4));
+  return b.build();
+}
+/** A cupcake somebody lives in. */
+export function houseGeo(top: number, wrap: number, stripe: number) {
+  const b = new Builder();
+  b.add(new THREE.CylinderGeometry(0.62, 0.48, 0.68, 36), wrap, V(0, 0.34, 0));
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    b.dot(new THREE.CapsuleGeometry(0.017, 0.52, 2, 6), stripe, V(Math.sin(a) * 0.56, 0.34, Math.cos(a) * 0.56), V(0.2, a, 0));
+  }
+  b.add(sph(0.7, 36, 20), top, V(0, 0.78, 0), V(0, 0, 0), V(1, 0.46, 1));
+  b.add(sph(0.5, 32, 18), top, V(0, 1.04, 0), V(0, 0, 0), V(1, 0.5, 1));
+  b.add(sph(0.28, 26, 16), top, V(0, 1.27, 0), V(0, 0, 0), V(1, 0.6, 1));
+  b.add(sph(0.12, 18, 14), 0xff7f8f, V(0, 1.47, 0));
+  b.add(new RoundedBoxGeometry(0.3, 0.42, 0.1, 4, 0.05), 0xc99572, V(0, 0.22, 0.53), V(0.1, 0, 0));
+  b.dot(sph(0.026, 8, 6), 0xffe27a, V(0.08, 0.22, 0.6));
+  b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 20), 0xfff3b8, V(0.33, 0.45, 0.47), V(Math.PI / 2 + 0.1, 0.6, 0));
+  const cols = [0xff9fb3, 0xffe27a, 0x9be8d0, 0xffffff];
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.39996, t = i / 26, r = 0.66 - t * 0.42;
+    b.dot(new THREE.CapsuleGeometry(0.02, 0.06, 3, 6), cols[i % 4], V(Math.sin(a) * r, 0.92 + t * 0.4, Math.cos(a) * r), V(1, a, i));
+  }
+  return b.build();
+}
+export function toadstoolGeo(cap: number) {
+  const b = new Builder();
+  b.add(new THREE.CapsuleGeometry(0.13, 0.2, 6, 16), 0xfff8ea, V(0, 0.18, 0));
+  b.add(new THREE.SphereGeometry(0.34, 28, 14, 0, Math.PI * 2, 0, Math.PI / 1.9), cap, V(0, 0.32, 0), V(0, 0, 0), V(1, 0.85, 1));
+  for (const [a, y] of [[0.3, 0.75], [2.2, 0.7], [4.2, 0.72], [1.2, 0.3], [5.4, 0.35]] as const) {
+    const r = Math.sqrt(1 - y * y);
+    b.dot(sph(0.06, 12, 8), 0xffffff, V(Math.sin(a) * r * 0.335, 0.32 + y * 0.285, Math.cos(a) * r * 0.335), V(0, 0, 0), V(1, 0.7, 1));
+  }
+  return b.build();
+}
+export function cloudPuffGeo() {
+  const b = new Builder();
+  for (const [x, y, r] of [[0, 0, 0.6], [-0.7, -0.12, 0.42], [0.72, -0.1, 0.45], [-0.32, 0.22, 0.42], [0.36, 0.24, 0.4]] as const) b.dot(sph(r, 22, 14), 0xffffff, V(x, y, 0), V(0, 0, 0), V(1, 0.8, 0.6));
+  return b.build();
+}
 export function lollipopGeo(c1: number, c2: number) {
   const b = new Builder();
   b.add(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 10), 0xffffff, V(0, 0.7, 0));
@@ -533,47 +385,13 @@ export function jarGeo(lid: number, candies: number[]) {
 
 export function nestGeo() {
   const b = new Builder();
-  b.add(sph(0.75, 32, 20), 0xd8935a, V(0, 0, 0), V(0, 0, 0), V(1, 0.55, 1));
-  b.add(sph(0.3, 24, 16), 0x2a1418, V(0.18, 0.18, 0.4), V(0, 0.4, 0), V(1, 0.8, 0.4));
+  b.add(sph(0.75, 32, 20), 0xe9b988, V(0, 0, 0), V(0, 0, 0), V(1, 0.55, 1));
+  b.add(sph(0.3, 24, 16), 0x7a5548, V(0.18, 0.18, 0.4), V(0, 0.4, 0), V(1, 0.8, 0.4));
   for (let i = 0; i < 9; i++) {
     const a = i * 0.7;
-    b.add(sph(0.08, 8, 6), 0xc27e46, V(Math.cos(a) * 0.6, 0.12, Math.sin(a) * 0.6));
+    b.add(sph(0.08, 8, 6), 0xd9a070, V(Math.cos(a) * 0.6, 0.12, Math.sin(a) * 0.6));
   }
   return b.build();
-}
-
-// ---- cosmetics: skins (vertex-colour remaps) ------------------------------------------------
-function remap(src: THREE.BufferGeometry, map: [number, number][]) {
-  const g = src.clone();
-  const col = g.getAttribute('color') as THREE.BufferAttribute;
-  const pairs = map.map(([a, b]) => [new THREE.Color(a), new THREE.Color(b)] as const);
-  for (let i = 0; i < col.count; i++) {
-    const r = col.getX(i), gg = col.getY(i), bb = col.getZ(i);
-    for (const [a, b] of pairs)
-      if (Math.abs(a.r - r) < 0.004 && Math.abs(a.g - gg) < 0.004 && Math.abs(a.b - bb) < 0.004) {
-        col.setXYZ(i, b.r, b.g, b.b);
-        break;
-      }
-  }
-  col.needsUpdate = true;
-  return g;
-}
-export const SKIN_MAPS: Record<string, [number, [number, number][]]> = {
-  snow: [0, [[0xff4d6d, 0xfff1ee], [0xffe9a0, 0xff4d6d], [0xd8345a, 0xf2c2cb]]],
-  goldberry: [0, [[0xff4d6d, 0xffcf4a], [0xffe9a0, 0xfff6c8], [0xd8345a, 0xe0a420], [0x4cc46a, 0xfff1a8]]],
-  lime: [1, [[0xffd84a, 0x9be15d], [0xffcc2e, 0x7fcf3f], [0xe8b020, 0x5aa838]]],
-  goldlemon: [1, [[0xffd84a, 0xffcf4a], [0xffcc2e, 0xffb020], [0xe8b020, 0xd98a14], [0x5ccf72, 0xfff1a8]]],
-  soda: [2, [[0xa6ecd4, 0xb2cdff], [0x4a2a1f, 0x6b4fd8]]],
-  goldmint: [2, [[0xa6ecd4, 0xffdc6a], [0x4a2a1f, 0xfff6c8], [0xe2a560, 0xc98a2a]]],
-  matcha: [3, [[0x7a4330, 0x8fbf6a], [0x5e331f, 0x5f8f45], [0xe8203a, 0xff8fab]]],
-  goldcake: [3, [[0x7a4330, 0xffc93c], [0x5e331f, 0xd98a14], [0xe8203a, 0xff5c7a], [0xfff4e6, 0xfffbe8]]],
-};
-const skinCache = new Map<string, THREE.BufferGeometry>();
-export function famGeo(fam: number, skin: string | null) {
-  if (!skin || !SKIN_MAPS[skin] || SKIN_MAPS[skin][0] !== fam) return famGeos[fam];
-  let g = skinCache.get(skin);
-  if (!g) skinCache.set(skin, (g = remap(famGeos[fam], SKIN_MAPS[skin][1])));
-  return g;
 }
 
 // ---- cosmetics: outfits (hats), origin = top of the head --------------------------------------
@@ -628,5 +446,3 @@ export function hatGeo(id: string) {
   }
   return b.build();
 }
-/** Where hats sit on each family's head (y) */
-export const HEAD_TOP = [0.88, 0.86, 1.02, 0.62];

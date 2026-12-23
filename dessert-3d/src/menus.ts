@@ -10,7 +10,7 @@ import { lobby, setTheme } from './stage';
 /** Current portraits of the four fairies in their equipped looks. */
 export let pics: string[] = [];
 export function refreshPortraits() {
-  pics = FAMS.map((_, f) => portrait(f, lookOf(f)));
+  pics = FAMS.map((_, f) => portrait(f, lookOf(f), 1));
   buildHeroes(lobby);
   document.querySelectorAll<HTMLImageElement>('.top-btn img').forEach((im, i) => (im.src = pics[i]));
 }
@@ -82,7 +82,7 @@ function renderDress() {
     const owned = save.owned.includes(c.id), on = equipped === c.id;
     const img = c.kind === 'fx' || c.kind === 'theme'
       ? `<span class="cos-img ${c.kind} ${c.id}"></span>`
-      : `<img class="cos-img" src="${portrait(dressFam, c.kind === 'hat' ? { skin: save.skin[dressFam], hat: c.id } : { skin: c.id, hat: save.hat[dressFam] })}" alt="">`;
+      : `<img class="cos-img" src="${portrait(dressFam, c.kind === 'hat' ? { skin: save.skin[dressFam], hat: c.id } : { skin: c.id, hat: save.hat[dressFam] }, 1)}" alt="">`;
     return `<button class="cos${on ? ' on' : ''}${owned ? ' owned' : ''}" data-cos="${c.id}">
       ${c.tag && !owned ? `<span class="ptag">${c.tag}</span>` : ''}${img}<b>${c.name}</b>
       <span class="cos-st">${on ? '장착 중' : owned ? '장착' : `<i class="gem"></i>${fmt(c.price)}`}</span></button>`;
@@ -163,7 +163,7 @@ function renderDex() {
       <div class="q-h"><b>${f.name} 요정</b><span>${f.role}</span></div>
       <div class="grades">${GRADES.map((g, k) => {
         const seen = save.seenFairy.includes(`${i}${k}`);
-        return `<span class="${seen ? '' : 'unseen'}" style="--gc:${k ? g.css : '#e9c9d3'}"><img src="${portrait(i, lookOf(i), k)}" alt=""><small>${seen ? g.name : '???'}</small></span>`;
+        return `<span class="${seen ? '' : 'unseen'}" style="--gc:${k ? g.css : '#e9c9d3'}"><img src="${portrait(i, lookOf(i), k)}" alt=""><small>${k + 1}단계<br>${seen ? g.name : '???'}</small></span>`;
       }).join('')}</div>
       <p><em>${SKILLS[i].name}</em> ${skillText[i]}</p><p><em>세트</em> ${setText2(i)}</p></div>`).join('') +
       '<p class="note">레전더리는 2마리, 신화는 3마리로 세트에 계산돼요. 신화는 스킬을 1.6배 자주 써요.</p>';

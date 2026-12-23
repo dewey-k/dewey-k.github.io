@@ -1,17 +1,18 @@
 // Everything that moves on the board: fairies, enemies, projectiles, meteors, plus toy portraits for the menus.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Battle, Enemy } from './battle';
 import { type EnemyKind, ENEMIES, FAMS, type Fam, GRADES, SLOTS } from './data';
 import { save } from './meta';
+import { cloudGeo, crownGeo, fairyGeo, headTop, starGeo as charmGeo, wingGeo } from './fairies';
 import * as M from './models';
 import { camera, canvasTex, scene, setPlate, slotW, toW } from './stage';
+import { toonMat, toy, toyMat } from './toon';
 import { burst, elastic, shock, trail } from './vfx';
 
 // ----------------------------------------------------------------------------- fairies
 export interface Look { skin: string | null; hat: string | null }
 export const lookOf = (fam: number): Look => ({ skin: save.skin[fam], hat: save.hat[fam] });
-export interface Fairy { g: THREE.Group; wings: THREE.Mesh[]; crown: THREE.Mesh | null; orbit: THREE.Group | null }
+export interface Fairy { g: THREE.Group; wings: THREE.Mesh[]; orbit: THREE.Group | null }
 export interface UnitView extends Fairy {
   fam: Fam;
   grade: number;
@@ -24,145 +25,101 @@ export interface UnitView extends Fairy {
   hint: number; // wiggle to point out a possible merge
 }
 export const units: (UnitView | null)[] = new Array(SLOTS).fill(null);
-const GRADE_SCALE = [1, 1.08, 1.17, 1.28, 1.4];
+const GRADE_SCALE = [0.8, 0.88, 0.94, 0.98, 1];
+const WING_Y = 0.42;
 
-function starTex(n: number) {
-  return canvasTex(64 * n + 16, 80, (g) => {
-    for (let i = 0; i < n; i++) {
-      const cx = 40 + i * 64;
-      g.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 12 : 28;
-        g.lineTo(cx + Math.cos(a) * r, 40 + Math.sin(a) * r);
-      }
-      g.closePath();
-      g.lineJoin = 'round';
-      g.lineWidth = 10;
-      g.strokeStyle = '#4a2433';
-      g.stroke();
-      g.fillStyle = n === 4 ? `hsl(${(i * 70 + 300) % 360} 95% 70%)` : GRADES[n].css;
-      g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.55)';
-      g.beginPath();
-      g.ellipse(cx - 6, 31, 7, 4, -0.5, 0, Math.PI * 2);
-      g.fill();
-    }
-  });
-}
-const starMats = [1, 2, 3, 4].map((n) => new THREE.SpriteMaterial({ map: starTex(n), depthTest: false, transparent: true }));
-const pillarTex = canvasTex(8, 128, (g) => {
-  const gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, 'rgba(255,255,255,0)');
-  gr.addColorStop(1, 'rgba(255,255,255,0.9)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 8, 128);
-});
-const pillarGeo = new THREE.CylinderGeometry(0.4, 0.48, 2.4, 28, 1, true);
-const pillarMats = [3, 4].map((gr) => new THREE.MeshBasicMaterial({
-  map: pillarTex, color: new THREE.Color(GRADES[gr].color).multiplyScalar(gr === 4 ? 1.3 : 0.8), transparent: true,
-  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: gr === 4 ? 0.34 : 0.28,
+/** Round number tag at the feet: the stage at a glance, whatever the outfit. */
+const CHIP = ['#a8917f', '#3f9df0', '#9a63ee', '#f0a010', '#f04fb8'];
+const chipMats = CHIP.map((c, i) => new THREE.SpriteMaterial({
+  depthTest: false, transparent: true, toneMapped: false,
+  map: canvasTex(96, 96, (g) => {
+    g.beginPath();
+    g.arc(48, 48, 40, 0, Math.PI * 2);
+    g.fillStyle = c;
+    g.fill();
+    g.lineWidth = 8;
+    g.strokeStyle = '#fffdf8';
+    g.stroke();
+    g.fillStyle = '#fffdf8';
+    g.font = "58px Jua, sans-serif";
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(i + 1), 48, 52);
+  }),
 }));
-const bodyMats = GRADES.map((gd, i) => {
-  if (!i) return M.toyMat;
-  const m = M.toyMat.clone();
-  m.emissive = new THREE.Color(gd.color);
-  m.emissiveIntensity = [0, 0.06, 0.09, 0.1, 0.07][i];
-  if (i === 4) {
-    m.iridescence = 0.45;
-    m.iridescenceIOR = 1.8;
-  }
-  return m;
-});
-/** Gold skins get a metallic coat so they read as premium at a glance. */
-const goldMats = bodyMats.map((b) => {
-  const c = b.clone();
-  c.metalness = 0.5;
-  c.roughness = 0.28;
-  c.clearcoat = 1;
-  c.sheen = 0;
-  return c;
-});
-const wingMats = GRADES.map((gd, i) => {
-  const m = M.wingMat.clone();
-  if (i) {
-    m.color.lerp(new THREE.Color(gd.color), 0.55);
-    m.emissive = new THREE.Color(gd.color);
-    m.emissiveIntensity = [0, 0.15, 0.25, 0.35, 0.45][i];
-  }
-  return m;
-});
-const capeMats = [0xd8324f, 0x8a3fe0].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.55, sheen: 1, sheenRoughness: 0.4, side: THREE.DoubleSide }));
-const mythicCrown = new THREE.MeshPhysicalMaterial({ color: 0xff7ad9, metalness: 0.9, roughness: 0.2, clearcoat: 1, iridescence: 1 });
-const orbGeo = new THREE.OctahedronGeometry(0.075);
-const orbMats = [0xff8fe0, 0x8fd8ff, 0xffe27a].map((c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.4), toneMapped: false }));
+const wings4 = wingGeo(0xffffff, 0xffe9a8), wings5 = wingGeo(0xffffff, 0xffc0e8);
+const crown4 = crownGeo(0xffd040, 0xff7f94), crown5 = crownGeo(0xff9fdc, 0xfff0a0);
+const starMats = [0xffe27a, 0xff9fdc, 0x9bdcff, 0xffe27a, 0xc8a8ff].map((c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.15) }));
 const hatGeos = new Map<string, THREE.BufferGeometry>();
 const hatGeo = (id: string) => hatGeos.get(id) ?? (hatGeos.set(id, M.hatGeo(id)), hatGeos.get(id)!);
 
 export function makeFairy(fam: Fam, grade: number, look = lookOf(fam), badge = true): Fairy {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(M.famGeo(fam, look.skin), (look.skin?.startsWith('gold') ? goldMats : bodyMats)[grade]);
+  // on a cloud everything rides higher, so the character sits in its own group
+  const who = new THREE.Group();
+  const lift = grade === 4 ? 0.2 : 0;
+  who.position.y = lift;
+  g.add(who);
+  const capped = !!look.hat || grade >= 3;
+  const body = toy(fairyGeo(fam, grade, look.skin, capped));
   body.castShadow = true;
-  g.add(body);
-  const wings: THREE.Mesh[] = [];
-  const wy = [0.6, 0.6, 0.72, 0.55][fam], ws = 1.35 + grade * 0.13;
-  for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(M.wingGeo, wingMats[grade]);
-    w.position.set(0.1 * s, wy, -0.28);
-    w.scale.set(s * ws, ws, 1);
-    w.rotation.set(0.15, s * -0.5, 0.25 * s);
-    g.add(w);
-    wings.push(w);
-  }
-  const top = M.HEAD_TOP[fam];
+  who.add(body);
+  const top = headTop(fam, grade, capped);
   if (look.hat) {
-    const h = new THREE.Mesh(hatGeo(look.hat), M.toyMat);
-    h.position.set(0, top - 0.02, 0.04);
-    h.scale.setScalar(1.35);
+    const h = toy(hatGeo(look.hat));
+    h.position.set(0, top, grade ? -0.05 : 0.02);
+    h.scale.setScalar(grade ? 1.35 : 1.15);
     h.castShadow = true;
-    g.add(h);
+    who.add(h);
   }
-  let crown: THREE.Mesh | null = null, orbit: THREE.Group | null = null;
+  const wings: THREE.Mesh[] = [];
+  let orbit: THREE.Group | null = null;
   if (grade >= 3) {
-    crown = new THREE.Mesh(M.crownGeo, grade === 4 ? mythicCrown : M.goldMat);
-    crown.position.set(look.hat ? 0.26 : -0.1, top + (look.hat ? 0.05 : 0.09), 0.02);
-    crown.scale.setScalar(look.hat ? 0.95 : 1.35);
-    crown.rotation.z = look.hat ? -0.5 : 0.22;
-    crown.castShadow = true;
-    const cape = new THREE.Mesh(M.capeGeo, capeMats[grade - 3]);
-    cape.position.set(0, 0.33, 0);
-    cape.castShadow = true;
-    g.add(crown, cape);
+    const crown = toy(grade === 4 ? crown5 : crown4);
+    crown.position.set(look.hat ? 0.3 : 0, top - (look.hat ? 0.1 : 0.02), look.hat ? 0.08 : -0.03);
+    crown.scale.setScalar(look.hat ? 0.9 : 1.35);
+    crown.rotation.z = look.hat ? -0.55 : 0.1;
+    who.add(crown);
+    for (const s of [-1, 1]) {
+      const w = toy(grade === 4 ? wings5 : wings4);
+      w.position.set(0.36 * s, WING_Y, -0.3);
+      w.scale.set(s * (grade === 4 ? 1.5 : 1.2), grade === 4 ? 1.5 : 1.2, 1);
+      who.add(w);
+      wings.push(w);
+    }
   }
   if (grade === 4) {
+    const cloud = toy(cloudGeo);
+    cloud.position.set(0, 0.1, 0.04);
+    cloud.castShadow = true;
+    g.add(cloud);
     orbit = new THREE.Group();
-    orbMats.forEach((m, i) => {
-      const o = new THREE.Mesh(orbGeo, m), a = (i / 3) * Math.PI * 2;
-      o.position.set(Math.cos(a) * 0.72, 0.42 + i * 0.12, Math.sin(a) * 0.72);
+    orbit.position.y = 0.3;
+    starMats.forEach((m, i) => {
+      const o = new THREE.Mesh(charmGeo, m), a = (i / 5) * Math.PI * 2;
+      o.position.set(Math.cos(a) * 0.92, Math.sin(a * 2) * 0.1, Math.sin(a) * 0.8);
       orbit!.add(o);
     });
     g.add(orbit);
   }
-  if (badge && grade >= 1) {
-    const sp = new THREE.Sprite(starMats[grade - 1]);
-    sp.scale.set(0.24 * grade + 0.06, 0.3, 1);
-    sp.position.set(0, top + (look.hat ? 0.62 : 0.42), 0);
-    sp.renderOrder = 10;
-    g.add(sp);
+  if (badge) {
+    const chip = new THREE.Sprite(chipMats[grade]);
+    chip.scale.setScalar(0.32 / GRADE_SCALE[grade]);
+    chip.position.set(0.4 / GRADE_SCALE[grade], 0.1, 0.62);
+    chip.renderOrder = 10;
+    g.add(chip);
   }
-  if (badge && grade >= 3) {
-    const pillar = new THREE.Mesh(pillarGeo, pillarMats[grade - 3]);
-    pillar.position.y = 1.2;
-    g.add(pillar);
-  }
-  return { g, wings, crown, orbit };
+  return { g, wings, orbit };
 }
 
+/** Fairies lean back a little so the camera above sees their faces, not their hats. */
+const LEAN = -0.42;
 export function spawnUnit(slot: number, fam: Fam, grade: number, mode: 'summon' | 'merge') {
   removeUnit(slot);
   const f = makeFairy(fam, grade);
   const p = slotW(slot);
   f.g.position.set(p.x, 0.12, p.z);
-  f.g.rotation.x = -0.22;
+  f.g.rotation.x = LEAN;
   scene.add(f.g);
   const v: UnitView = { ...f, fam, grade, phase: Math.random() * 6, pop: 0, drop: mode === 'summon' ? 3.2 : 0, kick: 0, yaw: 0, lifted: false, hint: 0 };
   units[slot] = v;
@@ -177,9 +134,11 @@ export function removeUnit(slot: number) {
   setPlate(slot, -1);
 }
 const flapWings = (f: Fairy, t: number, phase: number) => {
-  const flap = Math.sin(t * 16 + phase) * 0.35;
-  f.wings[0].rotation.y = 0.5 + flap;
-  f.wings[1].rotation.y = -0.5 - flap;
+  const flap = Math.sin(t * 7 + phase) * 0.3;
+  if (f.wings.length) {
+    f.wings[0].rotation.y = 0.25 + flap;
+    f.wings[1].rotation.y = -0.25 - flap;
+  }
   if (f.orbit) f.orbit.rotation.y = t * 1.6 + phase;
 };
 const _tp = new THREE.Vector3();
@@ -209,7 +168,7 @@ function updateUnits(dt: number, t: number, party: boolean) {
     v.g.rotation.y += (v.yaw - v.g.rotation.y) * Math.min(1, dt * 10);
     v.g.rotation.z = v.hint > 0 ? Math.sin(t * 22) * 0.14 * Math.min(1, v.hint * 2) : 0;
     flapWings(v, t, v.phase);
-    if (v.grade >= 3 && Math.random() < dt * 7) {
+    if (v.grade >= 3 && Math.random() < dt * 4) {
       const p = v.g.position;
       trail(_tp.set(p.x + (Math.random() - 0.5) * 0.8, 0.3 + Math.random() * 0.9, p.z + (Math.random() - 0.5) * 0.6), GRADES[v.grade].color, 0.045);
     }
@@ -220,11 +179,12 @@ function updateUnits(dt: number, t: number, party: boolean) {
 const heroes: Fairy[] = [];
 const HERO_POS = [[-1.55, 0.62, 1.05], [-0.62, 1.24, -0.45], [0.66, 1.24, -0.5], [1.5, 0.62, 1.1]] as const;
 const HERO_ORDER = [0, 1, 2, 3];
+const HERO_GRADE = [1, 0, 1, 3];
 export function buildHeroes(parent: THREE.Group) {
   for (const h of heroes) parent.remove(h.g);
   heroes.length = 0;
   HERO_ORDER.forEach((f, i) => {
-    const h = makeFairy(f as Fam, 0, lookOf(f), false);
+    const h = makeFairy(f as Fam, HERO_GRADE[i], lookOf(f), false);
     const [x, y, z] = HERO_POS[i];
     h.g.position.set(x, y, z);
     h.g.scale.setScalar(1.28);
@@ -252,7 +212,7 @@ export interface EnemyView {
   body: THREE.Mesh;
   legs: THREE.Mesh | null;
   wings: THREE.Mesh[];
-  mat: THREE.MeshPhysicalMaterial;
+  mat: THREE.MeshToonMaterial;
   bar: THREE.Group;
   fill: THREE.Mesh;
   bubble: THREE.Mesh | null;
@@ -272,21 +232,22 @@ const barBgMat = new THREE.MeshBasicMaterial({ color: 0x3a1d2c, transparent: tru
 const barFillMat = new THREE.MeshBasicMaterial({ color: 0xff5c7a, toneMapped: false });
 const barBossMat = new THREE.MeshBasicMaterial({ color: 0xffc23a, toneMapped: false });
 const bubbleGeo = new THREE.SphereGeometry(0.85, 28, 20);
-const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.28, roughness: 0.05, clearcoat: 1, iridescence: 1, depthWrite: false });
+const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xb8ecff, transparent: true, opacity: 0.36, depthWrite: false });
 
+const beeWing = wingGeo(0xf6fbff, 0xe2f2ff);
 /** The toy itself (no health bar), shared with the portraits in the collection. */
 function enemyToy(kind: EnemyKind, mat: THREE.Material) {
   const md = M.ENEMY_MODELS[kind];
   const model = new THREE.Group();
-  const body = new THREE.Mesh(md.body, mat);
+  const body = toy(md.body, mat);
   body.castShadow = true;
   model.add(body);
-  const legs = md.legs ? new THREE.Mesh(md.legs, mat) : null;
+  const legs = md.legs ? toy(md.legs, mat) : null;
   if (legs) model.add(legs);
   const wings: THREE.Mesh[] = [];
   if (md.wings) for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(M.wingGeo, M.wingMat);
-    w.position.set(0.08 * s, 0.66, -0.1);
+    const w = toy(beeWing);
+    w.position.set(0.12 * s, 0.68, -0.12);
     w.scale.set(s * md.wings, md.wings, 1);
     w.rotation.set(-0.5, 0, 0.3 * s);
     model.add(w);
@@ -296,7 +257,7 @@ function enemyToy(kind: EnemyKind, mat: THREE.Material) {
 }
 function makeEnemy(e: Enemy) {
   const md = M.ENEMY_MODELS[e.kind];
-  const mat = (md.jelly ? M.jellyMat : M.toyMat).clone();
+  const mat = toyMat.clone();
   mat.emissive = new THREE.Color(0xffffff);
   mat.emissiveIntensity = 0;
   const toy = enemyToy(e.kind, mat);
@@ -382,7 +343,7 @@ function updateEnemies(b: Battle, dt: number, t: number) {
 }
 
 // ----------------------------------------------------------------------------- shots; paid FX themes reshape and recolour them
-const shotGeo = new THREE.SphereGeometry(1, 14, 10);
+const shotGeo = new THREE.SphereGeometry(1, 10, 8);
 const shotMats = FAMS.map((f) => new THREE.MeshBasicMaterial({ color: new THREE.Color(f.color).multiplyScalar(3.4), toneMapped: false }));
 const shotSize = [0.13, 0.08, 0.12, 0.17];
 const shots = new Map<number, THREE.Mesh>();
@@ -444,7 +405,7 @@ function updateShots(b: Battle) {
 }
 
 const meteorGeo = new THREE.IcosahedronGeometry(0.42, 2);
-const meteorMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3a2a, roughness: 0.35, clearcoat: 1, emissive: 0xff7a1a, emissiveIntensity: 0.35 });
+const meteorMat = toonMat({ color: 0x8d5a42, emissive: 0xff8a3a, emissiveIntensity: 0.3 });
 const meteors = new Map<number, { m: THREE.Mesh; t: number; from: THREE.Vector3; to: THREE.Vector3 }>();
 export function dropMeteor(id: number, x: number, y: number) {
   const to = toW(x, y, 0.3), from = to.clone().add(new THREE.Vector3(-1.2, 7, -1.5));
@@ -490,14 +451,11 @@ function openStudio() {
   if (studio) return studio;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(256, 256);
-  r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 0.92;
+  r.toneMapping = THREE.NoToneMapping;
   const sc = new THREE.Scene();
-  sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-  sc.environmentIntensity = 0.45;
-  const d = new THREE.DirectionalLight(0xffffff, 2);
+  const d = new THREE.DirectionalLight(0xfffaf0, 1.35);
   d.position.set(-2, 4, 5);
-  sc.add(new THREE.HemisphereLight(0xfff0f6, 0xffc9a8, 0.5), d);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0xffeae0, 1.85), d);
   return (studio = { r, sc, cam: new THREE.PerspectiveCamera(26, 1, 0.1, 20) });
 }
 function shoot(key: string, make: () => { obj: THREE.Object3D; y: number; dist: number }) {
@@ -518,12 +476,12 @@ export const portrait = (fam: number, lk: Look = { skin: null, hat: null }, grad
   shoot(`f${fam}|${lk.skin ?? ''}|${lk.hat ?? ''}|${grade}`, () => {
     const m = makeFairy(fam as Fam, grade, lk, false);
     m.g.rotation.y = 0.12;
-    const tall = !!lk.hat || grade >= 3;
-    return { obj: m.g, y: tall ? 0.62 : 0.5, dist: grade === 4 ? 3.9 : tall ? 3.5 : 3.1 };
+    const y = [0.46, 0.6, 0.6, 0.64, 0.74][grade] + (lk.hat && grade < 2 ? 0.14 : 0) + (lk.hat ? 0.08 : 0);
+    return { obj: m.g, y, dist: [2.7, 3.2, 4.4, 4.5, 4.9][grade] + (lk.hat ? [1, 0.8, 0.2, 0.2, 0.2][grade] : 0) };
   });
 export const enemyPortrait = (kind: EnemyKind) =>
   shoot(`e${kind}`, () => {
-    const { model } = enemyToy(kind, M.ENEMY_MODELS[kind].jelly ? M.jellyMat : M.toyMat);
+    const { model } = enemyToy(kind, toyMat);
     model.rotation.y = 0.5;
     const boss = !!ENEMIES[kind].boss;
     return { obj: model, y: boss ? 0.52 : kind === 'snail' ? 0.5 : 0.44, dist: boss ? 3.3 : 2.8 };
