@@ -7,75 +7,119 @@
   <title>말랑 디저트 수비대</title>
 </head>
 <body>
-  <div id="app">
+  <div id="app" class="in-lobby">
     <canvas id="c"></canvas>
 
-    <header class="hud-top">
-      <div class="pill sugar"><i class="cube"></i><b id="sugar">0</b></div>
-      <div class="wave">
-        <b id="waveT">WAVE 1/30</b>
-        <div class="wave-bar"><i id="waveBar"></i></div>
+    <div id="hud">
+      <header class="hud-top">
+        <div class="pill sugar"><i class="cube"></i><b id="sugar">0</b></div>
+        <button class="wave" id="waveBtn">
+          <b id="waveT">WAVE 1/30</b>
+          <span class="wave-bar"><i id="waveBar"></i></span>
+          <span class="wave-next" id="waveNext" hidden>다음 웨이브 <i class="cube"></i><em id="callBonus"></em></span>
+        </button>
+        <button class="round speed" id="speed" aria-label="게임 속도"><b>×1</b></button>
+        <button class="round" id="menuBtn" aria-label="일시정지와 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg></button>
+      </header>
+      <div class="gauge" id="gauge" aria-label="진열장에 몰려든 적">
+        <span class="g-ico" id="gIco"></span>
+        <div class="g-bar"><i id="gBar"></i></div>
+        <b id="gTxt">0 / 40</b>
       </div>
-      <button class="round speed" id="speed" aria-label="게임 속도"><b>×1</b></button>
-      <button class="round" id="mute" aria-label="소리 켜기/끄기">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="x" d="M16 9.5l5 5m0-5l-5 5" /></svg>
+      <div class="info-l">
+        <button class="sets" id="sets" aria-label="세트 효과 보기"></button>
+        <div class="next" id="next"></div>
+      </div>
+      <div class="power">전투력 <b id="power">0</b></div>
+      <button class="vs-panel" id="vsPanel" aria-label="상대 상태">
+        <span class="vs-who"><span class="vs-tag">VS</span><b id="vsName">쿠키냥</b><em id="vsWave">W1</em></span>
+        <span class="vs-bar"><i id="vsBar"></i></span>
+        <span class="vs-io"><span class="out">보냄 <b id="vsSent">0</b></span><span class="in">받음 <b id="vsRecv">0</b></span></span>
+        <span class="vs-emo" id="vsEmoHint">톡!</span>
       </button>
-    </header>
-    <div class="gauge" id="gauge">
-      <span class="g-ico" id="gIco"></span>
-      <div class="g-bar"><i id="gBar"></i></div>
-      <b id="gTxt">0 / 40</b>
-    </div>
-    <div class="power">전투력 <b id="power">0</b></div>
-    <div class="vs-panel" id="vsPanel">
-      <div class="vs-who"><span class="vs-tag">VS</span><b id="vsName">쿠키냥</b><em id="vsWave">W1</em></div>
-      <div class="vs-bar"><i id="vsBar"></i></div>
-      <div class="vs-io"><span class="out">보냄 <b id="vsSent">0</b></span><span class="in">받음 <b id="vsRecv">0</b></span></div>
-    </div>
-    <div class="boss" id="boss" hidden>
-      <span>보스 개미</span>
-      <div class="b-bar"><i id="bBar"></i></div>
+      <div class="emo-pick" id="emoPick" hidden></div>
+      <div class="emo-say" id="emoSay" hidden></div>
+      <div class="boss" id="boss" hidden>
+        <span class="b-ico" id="bIco"></span>
+        <div class="b-main"><span id="bName"></span><div class="b-bar"><i id="bBar"></i><u id="bShield"></u></div></div>
+      </div>
+      <div class="intro" id="intro" hidden></div>
+
+      <footer class="hud-bottom">
+        <div class="mid-slot">
+          <p class="tray-label" id="trayLabel"></p>
+          <div class="unit-bar" id="unitBar" hidden></div>
+        </div>
+        <div class="tray" id="tray"></div>
+        <div class="act-row">
+          <button id="summon" class="summon"><span class="s-t">소환</span><span class="cost"><i class="cube"></i><b id="cost">20</b></span></button>
+          <button id="upIn" class="up-in" aria-label="설탕 강화"><span class="ico up"></span><span>강화</span></button>
+        </div>
+        <div class="foot">
+          <button class="link" id="oddsBtn">확률 정보</button>
+          <span>두 번 탭하면 바로 합성돼요</span>
+        </div>
+      </footer>
+
+      <section id="upPanel" class="up-panel" hidden>
+        <header><h2>설탕 강화</h2><small>이번 판에만 적용돼요</small><button class="x" data-close aria-label="닫기">×</button></header>
+        <div class="up-grid" id="upGrid"></div>
+      </section>
     </div>
 
     <div id="fx"></div>
-    <div id="banner"></div>
+    <div id="banner" role="status"></div>
+    <div id="coach" hidden><div class="bubble" id="coachMsg"></div><span class="finger" id="finger"></span></div>
 
-    <footer class="hud-bottom">
-      <p class="tray-label" id="trayLabel"></p>
-      <div class="tray" id="tray"></div>
-      <div class="act-row">
-        <button id="summon" class="summon"><span class="s-t">소환</span><span class="cost"><i class="cube"></i><b id="cost">20</b></span></button>
-        <button id="upIn" class="up-in" aria-label="설탕 강화"><span class="ico up"></span><span>강화</span></button>
-      </div>
-      <div class="foot">
-        <button class="link" id="oddsBtn">확률 정보</button>
-        <span>드래그: 같은 요정은 합성 · 빈 칸은 이동</span>
-      </div>
-    </footer>
-
-    <section id="upPanel" class="up-panel" hidden>
-      <header><h2>설탕 강화</h2><small>이번 판에만 적용돼요</small><button class="x" data-close aria-label="닫기">×</button></header>
-      <div class="up-grid" id="upGrid"></div>
+    <section id="cards" class="overlay cards" hidden>
+      <h2>레시피 카드</h2>
+      <p id="cardsSub">한 장을 골라요. 이번 판 동안 계속 적용돼요.</p>
+      <div class="card-row" id="cardRow"></div>
+      <button class="sub" id="reroll"></button>
     </section>
 
-    <section id="start" class="overlay start">
+    <section id="start" class="start">
       <div class="lobby-top">
         <div class="pill best">최고 <b id="bestWave">-</b></div>
-        <button class="pill gem-pill" id="gemTop"><i class="gem"></i><b id="gems">0</b><span class="plus">+</span></button>
+        <button class="round" id="setBtn" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9" /><circle cx="15.500" cy="7" r="2.300" /><circle cx="8.500" cy="17" r="2.300" /></svg></button>
+        <button class="pill gem-pill" id="gemTop" aria-label="보석 상점"><i class="gem"></i><b id="gems">0</b><span class="plus">+</span></button>
       </div>
       <div class="logo"><span>말랑</span><span>디저트 수비대</span></div>
-      <div class="hero-row" id="heroRow"></div>
-      <p class="tag">요정을 소환하고, 합치고, 진열장을 지켜요</p>
-      <button class="cta" id="startBtn">게임 시작 <small>30 웨이브</small></button>
-      <div class="vs-row">
-        <button class="cta vs-cta" id="vsBtn">AI 대결 <small id="vsRecord">0승 0패</small></button>
-        <button class="cta vs-cta friend" id="friendBtn">친구 대결 <small>방 코드로 함께</small></button>
+      <div class="lobby-main">
+        <div class="diffs" id="diffs" role="radiogroup" aria-label="난이도"></div>
+        <button class="cta" id="startBtn">게임 시작 <small id="startSub">30 웨이브</small></button>
+        <div class="vs-row">
+          <button class="cta vs-cta" id="vsBtn">AI 대결 <small id="vsRecord">0승 0패</small></button>
+          <button class="cta vs-cta friend" id="friendBtn">친구 대결 <small>방 코드로 함께</small></button>
+        </div>
+        <nav class="dock">
+          <button id="questBtn"><span class="d-ico quest"></span>미션<i class="dot" id="questDot" hidden></i></button>
+          <button id="dressBtn"><span class="d-ico dress"></span>꾸미기</button>
+          <button id="dexBtn"><span class="d-ico dex"></span>도감</button>
+          <button id="shopBtn"><span class="d-ico shop"></span>상점</button>
+        </nav>
+        <small class="fine">테스트 버전 · 실제 결제는 일어나지 않아요</small>
       </div>
-      <div class="lobby-row">
-        <button class="sub" id="dressBtn"><span class="ico dress"></span>꾸미기</button>
-        <button class="sub" id="shopBtn"><span class="ico shop"></span>상점</button>
+    </section>
+
+    <section id="quest" class="overlay sheet-wrap" hidden>
+      <div class="sheet">
+        <header class="sheet-h">
+          <h2>미션</h2>
+          <div class="pill gem-pill sm"><i class="gem"></i><b class="gemsNow">0</b></div>
+          <button class="x" data-close aria-label="닫기">×</button>
+        </header>
+        <nav class="tabs" role="tablist"><button role="tab" data-q="day">오늘</button><button role="tab" data-q="ach">업적</button></nav>
+        <div class="sheet-body" id="questBody"></div>
       </div>
-      <small>테스트 버전 · 실제 결제는 일어나지 않아요</small>
+    </section>
+
+    <section id="dex" class="overlay sheet-wrap" hidden>
+      <div class="sheet">
+        <header class="sheet-h"><h2>도감</h2><span class="dex-n" id="dexN"></span><button class="x" data-close aria-label="닫기">×</button></header>
+        <nav class="tabs" role="tablist"><button role="tab" data-d="fairy">요정</button><button role="tab" data-d="enemy">적</button><button role="tab" data-d="score">내 기록</button></nav>
+        <div class="sheet-body" id="dexBody"></div>
+      </div>
     </section>
 
     <section id="dress" class="overlay sheet-wrap" hidden>
@@ -91,9 +135,10 @@
           <div class="dress-fams" id="dressFams"></div>
         </div>
         <nav class="tabs" role="tablist">
-          <button role="tab" data-tab="hat" class="on">모자</button>
+          <button role="tab" data-tab="hat">모자</button>
           <button role="tab" data-tab="skin">스킨</button>
           <button role="tab" data-tab="fx">이펙트</button>
+          <button role="tab" data-tab="theme">진열장</button>
         </nav>
         <div class="sheet-body dress-grid" id="dressGrid"></div>
         <p class="note">꾸미기는 능력치에 영향을 주지 않아요.</p>
@@ -102,10 +147,7 @@
 
     <section id="friend" class="overlay sheet-wrap" hidden>
       <div class="sheet friend-sheet">
-        <header class="sheet-h">
-          <h2>친구 대결</h2>
-          <button class="x" data-close aria-label="닫기">×</button>
-        </header>
+        <header class="sheet-h"><h2>친구 대결</h2><button class="x" data-close aria-label="닫기">×</button></header>
         <div class="f-body" id="fBody"></div>
       </div>
     </section>
@@ -122,31 +164,43 @@
       </div>
     </section>
 
+    <section id="pause" class="overlay dim" hidden>
+      <div class="card">
+        <h2 id="pauseTitle">잠깐 쉬어요</h2>
+        <div class="opts" id="opts"></div>
+        <div class="my-cards" id="myCards"></div>
+        <div class="row2"><button class="cta ghost" id="quit">그만하기</button><button class="cta" id="resume">계속하기</button></div>
+      </div>
+    </section>
+
+    <section id="over" class="overlay dim" hidden>
+      <div class="card">
+        <h2 id="overTitle"></h2>
+        <p id="overSub"></p>
+        <div class="score" id="overScore"></div>
+        <div class="mvp" id="overMvp"></div>
+        <div class="stats" id="overStats"></div>
+        <div class="earn"><i class="gem"></i><b id="overGems">+0</b> 획득</div>
+        <p class="hint" id="overHint"></p>
+        <button class="cta endless" id="endless" hidden>무한 모드로 이어하기</button>
+        <div class="row2"><button class="cta ghost" id="toLobby">로비로</button><button class="cta" id="again">다시 하기</button></div>
+      </div>
+    </section>
+
+    <section id="odds" class="overlay dim" hidden>
+      <div class="card">
+        <h2 id="oddsTitle">소환 확률</h2>
+        <div id="oddsBody"></div>
+        <p class="note" id="oddsNote"></p>
+        <button class="cta" id="oddsClose">닫기</button>
+      </div>
+    </section>
+
     <section id="confirm" class="overlay" hidden>
       <div class="card">
         <h2 id="cfTitle">구매할까요?</h2>
         <p id="cfBody"></p>
         <div class="row2"><button class="cta ghost" id="cfNo">취소</button><button class="cta" id="cfYes">구매</button></div>
-      </div>
-    </section>
-
-    <section id="over" class="overlay" hidden>
-      <div class="card">
-        <h2 id="overTitle"></h2>
-        <p id="overSub"></p>
-        <div class="stats" id="overStats"></div>
-        <div class="earn"><i class="gem"></i><b id="overGems">+0</b> 획득</div>
-        <p class="hint" id="overHint"></p>
-        <div class="row2"><button class="cta ghost" id="toLobby">로비로</button><button class="cta" id="again">다시 하기</button></div>
-      </div>
-    </section>
-
-    <section id="odds" class="overlay" hidden>
-      <div class="card">
-        <h2>소환 확률</h2>
-        <table><tbody id="oddsBody"></tbody></table>
-        <p class="note">확률은 판마다 설탕 강화로만 올라가고, 결제로는 바뀌지 않아요.</p>
-        <button class="cta" id="oddsClose">닫기</button>
       </div>
     </section>
   </div>

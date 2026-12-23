@@ -1,17 +1,18 @@
-// Friend battle over the artifact runtime's `room` capability.
+// Friend battle networking.
 //
 // Each player runs their own Battle locally. Players only share *absolute* state
-// through presence (cumulative ants sent, wave, pressure, phase), so dropped or
-// coalesced updates never desync anything: the receiver takes the difference of
-// the opponent's cumulative `sent` counter for the current game id.
+// (cumulative ants sent, wave, pressure, phase), so dropped or repeated updates never
+// desync anything: the receiver takes the difference of the opponent's cumulative
+// `sent` counter for the current game id.
 //
-// Presence (not events) is used on purpose: anyone who can open the page may set
-// presence, while event topics need Editor rights.
+// Two carriers behind one RoomLike shape: the artifact runtime's `room` capability
+// (state travels as presence), and Supabase Realtime on the public site (presence for
+// who is here, broadcasts for the state).
 
 export type Phase = 'lobby' | 'play' | 'over';
 
 export interface PeerState {
-  v: 1;
+  v: 2; // rules version: players on different builds must not be paired
   code: string; // room code, also used to filter peers when named rooms are unavailable
   nick: string;
   host: boolean;
@@ -23,6 +24,8 @@ export interface PeerState {
   kills: number;
   sent: number; // cumulative ants sent during game `gid`
   cleared: boolean;
+  emo: number; // last emote and a counter, so repeats are noticed
+  emoN: number;
 }
 
 interface RawPeer {
@@ -55,10 +58,10 @@ const str = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u
 
 /** Read another page's presence defensively: it is untrusted input. */
 function parse(p: Readonly<Record<string, unknown>>): PeerState | null {
-  if (!p || p.v !== 1) return null;
+  if (!p || p.v !== 2) return null;
   const st = p.st === 'play' || p.st === 'over' ? p.st : 'lobby';
   return {
-    v: 1,
+    v: 2,
     code: cleanCode(str(p.code, 8)),
     nick: str(p.nick, 10) || '친구',
     host: p.host === true,
@@ -70,6 +73,8 @@ function parse(p: Readonly<Record<string, unknown>>): PeerState | null {
     kills: num(p.kills, 1e7),
     sent: num(p.sent, 1e6),
     cleared: p.cleared === true,
+    emo: num(p.emo, 9),
+    emoN: num(p.emoN, 1e6),
   };
 }
 
@@ -91,21 +96,62 @@ async function supabaseNs(): Promise<RoomNs> {
     ...none,
     join: (name: string) =>
       new Promise<RoomLike>((resolve, reject) => {
-        const ch = sb.channel(name, { config: { presence: { key: me } } });
+        // Presence only says who is here: the server closes a channel that updates presence more than
+        // about 5 times in 30 s. Game state goes out as broadcasts, repeated so a lost one heals itself.
         let mine: Record<string, unknown> = {};
         let list: RawPeer[] = [];
-        let live = false;
+        let live = false, joined = false, left = false;
+        let ch: ReturnType<typeof sb.channel>;
+        const states = new Map<string, Record<string, unknown>>();
+        const known = new Set<string>();
         const hs = new Set<(c: { peers: readonly RawPeer[] }) => void>();
+        const say = () => {
+          if (live && Object.keys(mine).length) void ch.send({ type: 'broadcast', event: 'state', payload: { from: me, state: mine } });
+        };
         const sync = () => {
-          const st = ch.presenceState() as Record<string, Record<string, unknown>[]>;
-          list = Object.entries(st).map(([k, arr]) => ({ peer: k, isMe: k === me, sameTab: k === me, kind: 'viewer', presence: arr[arr.length - 1] ?? {} }));
+          const here = ch.presenceState() as Record<string, Record<string, unknown>[]>;
+          let fresh = false;
+          for (const k of Object.keys(here)) if (k !== me && !known.has(k)) fresh = true;
+          known.clear();
+          Object.keys(here).forEach((k) => known.add(k));
+          list = Object.entries(here).map(([k, arr]) => ({
+            peer: k, isMe: k === me, sameTab: k === me, kind: 'viewer', presence: k === me ? mine : states.get(k) ?? arr[arr.length - 1] ?? {},
+          }));
           hs.forEach((h) => h({ peers: list }));
+          if (fresh) say(); // someone just arrived: tell them where I am
+        };
+        const open = () => {
+          const c = (ch = sb.channel(name, { config: { presence: { key: me }, broadcast: { self: false } } }));
+          c.on('presence', { event: 'sync' }, sync)
+            .on('broadcast', { event: 'state' }, ({ payload }) => {
+              const { from, state } = (payload ?? {}) as { from?: unknown; state?: unknown };
+              if (typeof from !== 'string' || !state || typeof state !== 'object') return;
+              states.set(from, state as Record<string, unknown>);
+              sync();
+            })
+            .subscribe((status) => {
+              if (left || c !== ch) return;
+              if (status === 'SUBSCRIBED') {
+                live = joined = true;
+                void c.track({ on: 1 });
+                say();
+                resolve(room);
+                return;
+              }
+              live = false;
+              if (!joined) {
+                left = true;
+                clearInterval(beat);
+                void sb.removeChannel(c);
+                reject(new Error(status));
+              } else if (status === 'CLOSED') setTimeout(() => !left && c === ch && open(), 1200);
+            });
         };
         const room: RoomLike = {
           presence: async (patch) => {
             mine = { ...mine };
             for (const [k, v] of Object.entries(patch)) v === null ? delete mine[k] : (mine[k] = v);
-            await ch.track(mine);
+            say();
           },
           peers: () => list,
           onPeers: (h) => {
@@ -114,20 +160,14 @@ async function supabaseNs(): Promise<RoomNs> {
           },
           connected: () => live,
           leave: async () => {
+            left = true;
             live = false;
-            await ch.untrack().catch(() => {});
+            clearInterval(beat);
             await sb.removeChannel(ch);
           },
         };
-        ch.on('presence', { event: 'sync' }, sync).subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            live = true;
-            resolve(room);
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            live = false;
-            reject(new Error(status));
-          }
-        });
+        const beat = setInterval(say, 2000);
+        open();
       }),
   };
 }
@@ -141,7 +181,9 @@ export class FriendNet {
   private unsub: (() => void) | null = null;
   private pushT = 0;
   private dirty = false;
-  me: PeerState = { v: 1, code: '', nick: '', host: false, gid: '', seed: 0, st: 'lobby', wave: 0, pr: 0, kills: 0, sent: 0, cleared: false };
+  me: PeerState = { v: 2, code: '', nick: '', host: false, gid: '', seed: 0, st: 'lobby', wave: 0, pr: 0, kills: 0, sent: 0, cleared: false, emo: 0, emoN: 0 };
+  /** someone in the room runs an older build of the game */
+  stale = false;
   opp: PeerState | null = null;
   /** called whenever the opponent (or their absence) changes */
   onChange: () => void = () => {};
@@ -208,14 +250,16 @@ export class FriendNet {
     this.opp = null;
     if (!r) return;
     if (r.leave) await r.leave().catch(() => {});
-    else await r.presence({ v: null, code: null, nick: null, host: null, gid: null, seed: null, st: null, wave: null, pr: null, kills: null, sent: null, cleared: null }).catch(() => {});
+    else await r.presence({ v: null, code: null, nick: null, host: null, gid: null, seed: null, st: null, wave: null, pr: null, kills: null, sent: null, cleared: null, emo: null, emoN: null }).catch(() => {});
   }
 
   private read(peers: readonly RawPeer[]) {
     let best: PeerState | null = null;
+    this.stale = false;
     for (const p of peers) {
       if (p.sameTab || p.kind !== 'viewer') continue;
       const s = parse(p.presence);
+      if (!s && p.presence?.v && cleanCode(str(p.presence.code, 8)) === this.me.code) this.stale = true;
       if (!s || (this.filterByCode && s.code !== this.me.code)) continue;
       // prefer the host when we are a guest (and vice versa)
       if (!best || s.host !== this.me.host) best = s;
@@ -235,7 +279,7 @@ export class FriendNet {
     }
     if (changed) this.dirty = true;
   }
-  /** call every frame; pushes at most ~5 times a second */
+  /** call every frame; pushes at most ~4 times a second */
   tick(dt: number) {
     this.pushT -= dt;
     if (this.dirty && this.pushT <= 0) void this.push();
@@ -243,7 +287,7 @@ export class FriendNet {
   async push(now = false) {
     if (!this.room) return;
     if (!now && this.pushT > 0) return;
-    this.pushT = 0.2;
+    this.pushT = 0.25;
     this.dirty = false;
     await this.room.presence({ ...this.me }).catch(() => {
       this.dirty = true;

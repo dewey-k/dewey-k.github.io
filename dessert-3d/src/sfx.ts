@@ -1,9 +1,11 @@
 // Procedural sound effects (WebAudio). No audio files: every sound is synthesised,
 // so there is nothing to license and pitch can follow combos and grades.
 
+import { save } from './meta';
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = localStorage.getItem('dessert.muted') === '1';
+let music: GainNode | null = null;
 const lastPlay: Record<string, number> = {};
 
 export function unlockAudio() {
@@ -11,25 +13,30 @@ export function unlockAudio() {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.55;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    master.connect(comp).connect(ctx.destination);
+    comp.connect(ctx.destination);
+    master = ctx.createGain();
+    master.connect(comp);
+    music = ctx.createGain();
+    music.connect(comp);
+    syncAudio();
+    startMusic();
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
 }
-
-export function isMuted() {
-  return muted;
+/** Apply the sound settings. */
+export function syncAudio() {
+  if (!ctx) return;
+  master!.gain.setTargetAtTime(save.sfx ? 0.55 : 0, ctx.currentTime, 0.02);
+  music!.gain.setTargetAtTime(save.bgm ? 0.3 : 0, ctx.currentTime, 0.12);
 }
-
-export function setMuted(m: boolean) {
-  muted = m;
-  localStorage.setItem('dessert.muted', m ? '1' : '0');
-  if (master) master.gain.value = m ? 0 : 0.55;
-}
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) void ctx.suspend();
+  else void ctx.resume();
+});
 
 /** Rate limiter so dense combat doesn't turn into noise. */
 function gate(key: string, minGapMs: number) {
@@ -155,6 +162,24 @@ export const sfx = {
   topping() {
     [0, 7, 12].forEach((n, i) => tone(semis(1046, n), 0.12, { type: 'sine', vol: 0.12, delay: i * 0.05 }));
   },
+  card(tier: number) {
+    [0, 4, 7, 12, 16].slice(0, 3 + tier).forEach((n, i) => tone(semis(659, n), 0.28, { type: 'triangle', vol: 0.15, delay: i * 0.06 }));
+  },
+  party() {
+    [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => {
+      tone(semis(523, n), 0.22, { type: 'square', vol: 0.05, delay: i * 0.05 });
+      tone(semis(1046, n), 0.3, { type: 'triangle', vol: 0.12, delay: i * 0.05 });
+    });
+    noise(0.7, { vol: 0.08, freq: 8000, q: 0.5, type: 'highpass', delay: 0.1 });
+  },
+  shield() {
+    if (!gate('shield', 200)) return;
+    tone(1568, 0.25, { type: 'sine', vol: 0.12, to: 2093 });
+  },
+  heal() {
+    if (!gate('heal', 500)) return;
+    [0, 5].forEach((n, i) => tone(semis(880, n), 0.16, { type: 'sine', vol: 0.06, delay: i * 0.07 }));
+  },
   arm() {
     tone(784, 0.08, { type: 'triangle', vol: 0.12, to: 1175 });
   },
@@ -167,9 +192,86 @@ export const sfx = {
 };
 
 export function vibrate(pattern: number | number[]) {
+  if (!save.vib) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
     /* unsupported */
   }
+}
+
+// ----------------------------------------------------------------------------- music
+// A small music-box band played by a look-ahead step sequencer. Lobby: gentle. Battle: drums join. Boss: minor and faster.
+export type Tune = 'lobby' | 'battle' | 'boss';
+let tune: Tune = 'lobby';
+export const setTune = (t: Tune) => (tune = t);
+const CHORDS: Record<Tune, number[][]> = {
+  lobby: [[0, 4, 7, 11], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 17]],
+  battle: [[0, 4, 7, 12], [7, 11, 14, 19], [9, 12, 16, 21], [5, 9, 12, 17], [0, 4, 7, 12], [4, 7, 11, 16], [5, 9, 12, 17], [7, 11, 14, 19]],
+  boss: [[9, 12, 16, 21], [5, 9, 12, 17], [2, 5, 9, 14], [4, 8, 11, 16]],
+};
+// scale steps over the current chord; -1 rests
+const LEAD: Record<Tune, number[][]> = {
+  lobby: [[3, -1, 2, -1, 1, -1, 2, -1], [2, -1, -1, 3, -1, 2, 1, -1]],
+  battle: [[3, -1, 2, 3, -1, 2, 1, -1], [2, 3, -1, 2, 1, -1, 2, -1], [3, -1, 3, 2, -1, 1, 2, 3], [1, -1, 2, -1, 3, 2, 1, -1]],
+  boss: [[0, 2, 1, 2, 3, 2, 1, 2], [3, 2, 3, 1, 2, 0, 1, 2]],
+};
+function note(freq: number, at: number, dur: number, type: OscillatorType, vol: number) {
+  const o = ctx!.createOscillator(), g = ctx!.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(music!);
+  o.start(at);
+  o.stop(at + dur + 0.02);
+}
+let hatBuf: AudioBuffer | null = null;
+function hat(at: number, vol: number, freq: number) {
+  if (!hatBuf) {
+    hatBuf = ctx!.createBuffer(1, Math.floor(ctx!.sampleRate * 0.06), ctx!.sampleRate);
+    const d = hatBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  }
+  const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain();
+  s.buffer = hatBuf;
+  f.type = 'highpass';
+  f.frequency.value = freq;
+  g.gain.value = vol;
+  s.connect(f).connect(g).connect(music!);
+  s.start(at);
+}
+function startMusic() {
+  let step = 0, next = ctx!.currentTime + 0.1, cur: Tune = tune;
+  setInterval(() => {
+    if (!ctx || ctx.state !== 'running') return;
+    if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
+    while (next < ctx.currentTime + 0.25) {
+      if (step % 8 === 0 && cur !== tune) {
+        cur = tune;
+        step = 0;
+      }
+      if (save.bgm) {
+        const bar = Math.floor(step / 8), i = step % 8;
+        const ch = CHORDS[cur][bar % CHORDS[cur].length], line = LEAD[cur][bar % LEAD[cur].length];
+        const l = line[i];
+        if (l >= 0) {
+          const f = semis(523.25, ch[l]);
+          note(f, next, 0.5, 'triangle', 0.3);
+          note(f * 2, next, 0.28, 'sine', 0.1);
+        }
+        if (i % 2 === 0) note(semis(261.6, ch[(i / 2 + 1) % 3]), next, 0.3, 'sine', 0.12);
+        if (cur === 'lobby') {
+          if (i === 0) note(semis(130.8, ch[0] % 12), next, 1.1, 'sine', 0.3);
+        } else {
+          if (i % 4 === 0 || (cur === 'boss' && i % 2 === 0)) note(semis(130.8, ch[0] % 12), next, 0.26, cur === 'boss' ? 'triangle' : 'sine', 0.36);
+          hat(next, i % 2 ? 0.1 : 0.16, 7000);
+          if (i === 2 || i === 6) hat(next, 0.4, 1800);
+        }
+      }
+      next += { lobby: 0.27, battle: 0.2, boss: 0.17 }[cur];
+      step++;
+    }
+  }, 80);
 }
