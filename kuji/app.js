@@ -215,7 +215,7 @@
 
   async function loadSample() {
     if (S.sample) return S.sample;
-    const r = await fetch('data/sample.json?v=4', { cache: 'no-cache' });
+    const r = await fetch('data/sample.json?v=5', { cache: 'no-cache' });
     S.sample = sanitize(await r.json());
     return S.sample;
   }
@@ -306,6 +306,24 @@
   const MK_BRAND = new Set('애니플렉스 ANIPLEX 굿스마일 GOODSMILE GSC 벨파인 BELLFINE FNEX 페넥스 이스트림 ESTREAM 스피리테일 SPIRITALE 코토부키야 KOTOBUKIYA 반프레스토 반다이 세가 메가하우스 타카라토미 GEM DX VER MASTERLISE 마스터라이즈'.split(' ').map((s) => s.toUpperCase()));
   const MK_ALIAS = { 나히아: '나의히어로아카데미아', 헌헌: '헌터' };
   const MK_BUNDLE = ['묶음', '일괄', '2명', '3명', '전킬', '뽁당', '명분', '세트로'];
+  // 여러 상품을 묶어 파는 매물 (단품 시세로 쓰면 안 됨)
+  const MK_MULTI = /\+|\*\s*\d|[2-9]\s*(개|종|장)|,| 외 |&.*상.*상/;
+  // 상품을 특정하지 못하는 흔한 단어
+  const MK_WEAK = /^(\d+(탄|주년|종|체|번판)|대형|소형|봉제|인형|레진|흉상|아트|특전|메가|스페셜|컬러|버전|극장판\d*|이중테잎|개봉양품|상의?|the|of|ver|extra|figure)$/i;
+  const mkGrades = (n) => [...new Set((String(n).toUpperCase().match(/[A-Z](?=(?:-?\d)?\s?상)/g) || []))];
+  const mkIsLast = (n) => /라스트\s?원|라원|LAST\s?ONE/i.test(n);
+  const mkBrands = (n) => { const u = mkNorm(n); return [...MK_BRAND].filter((b) => b.length > 2 && b !== '반다이' && u.includes(b)); };
+  // 등급·라스트원·브랜드가 서로 같은 상품군인지 확인
+  function mkSameKind(prize, listing) {
+    if (mkIsLast(prize) !== mkIsLast(listing)) return false;
+    const lg = mkGrades(listing);
+    if (lg.length > 1) return false;
+    if (mkIsLast(prize)) return !lg.length;
+    const pg = mkGrades(prize);
+    if (pg.length) return pg.length === 1 && lg[0] === pg[0];
+    const pb = mkBrands(prize);
+    return pb.length > 0 && !lg.length && mkBrands(listing).some((b) => pb.includes(b));
+  }
   const mkNorm = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
   const MK_GRADE = /^[A-Z]{1,2}상$|^[A-Z]$|^\d+$/;
   function mkToks(s) {
@@ -334,14 +352,15 @@
     if (!S.market || !name) return null;
     if (S.mkCache.has(name)) return S.mkCache.get(name);
     const a = mkAnimeOf(name);
-    const ctoks = mkToks(name).filter((t) => { const n = mkNorm(t); return n !== a && (!a || !a.includes(n)); });
+    const ctoks = mkToks(name).filter((t) => { const n = mkNorm(t); return !(t in MK_ALIAS) && !MK_WEAK.test(t) && n !== a && (!a || !a.includes(n)); });
+    const need = a ? 1 : 2; // 작품을 모르면 고유 단어가 2개 이상 겹쳐야 인정
     const pool = a ? S.market.items.filter((x) => x.anime === a) : S.market.items;
     const hits = [];
     for (const x of pool) {
-      if (MK_BUNDLE.some((k) => x.name.includes(k))) continue;
+      if (MK_BUNDLE.some((k) => x.name.includes(k)) || MK_MULTI.test(x.name) || !mkSameKind(name, x.name)) continue;
       if (!(x.price > 3000 && x.price < 2000000)) continue;
       let cm = 0; for (const t of ctoks) if (x.toks.has(t)) cm++;
-      if (cm === 0) continue;
+      if (cm < need) continue;
       hits.push({ cm, price: x.price, status: x.status, name: x.name, condition: x.condition });
     }
     let res = null;
@@ -363,7 +382,7 @@
       const raw = await api('/market/products?q=');
       buildMarketIndex(raw);
       S.marketLoading = false;
-      if (S.set) recompute();
+      recompute();
     } catch { S.marketLoading = false; /* 장터를 못 받으면 추정값으로 동작 */ }
   }
 
@@ -1021,7 +1040,10 @@
     render();
   }
 
-  function recompute() { if (S.set) { S.model = analyze(S.set); render(); } }
+  function recompute() {
+    if (S.set) { S.model = analyze(S.set); render(); }
+    if (S.rankCache && !$('#ranking').hidden) renderRanking();
+  }
 
   // auto refresh
   function startTimer() {
@@ -1031,51 +1053,207 @@
   }
   function stopTimer() { if (S.timer) clearInterval(S.timer); S.timer = null; }
 
-  // ranking
+  // ───────────────────────── 진입 타이밍 순위
+  const EST_LIMIT = 0.5; // 가치의 절반 이상이 추정값이면 '유리' 판정을 보류
+  const TM = {
+    now: { o: 0, label: '지금 유리', icon: '✅' },
+    check: { o: 1, label: '시세 확인 필요', icon: '🔎' },
+    wait: { o: 2, label: '대기', icon: '⏳' },
+    bad: { o: 3, label: '비추천', icon: '🚫' },
+  };
+  function timing(m) {
+    const best = Math.max(m.roi, m.boardRoi);
+    const t = { m, best, waitN: null, waitP: 0, buyoutAt: null, buyoutOnly: m.roi < 1 && m.boardRoi >= 1 };
+    // 상위상이 그대로인 채 하위상만 n장 빠지면 회수율이 100%가 되는 최소 n
+    const low = m.items.filter((x) => !x.isTop);
+    const lowN = low.reduce((a, b) => a + b.remain, 0);
+    const lowAvg = lowN ? low.reduce((a, b) => a + b.remain * b.net, 0) / lowN : 0;
+    if (m.roi < 1 && m.topRemain > 0 && lowAvg < m.price) {
+      const n = Math.max(1, Math.ceil((m.price * m.pool - m.poolValue) / (m.price - lowAvg)));
+      if (n <= lowN) { t.waitN = n; t.waitP = 1 - pAtLeastOneTop(m, n); }
+    }
+    // 장당 기대값이 지금과 같다면, 라스트원 덕분에 전부 구매가 본전이 되는 남은 장수
+    if (m.lastOne && m.price > m.ev && m.boardRoi < 1) t.buyoutAt = Math.floor(m.lastOne.net / (m.price - m.ev));
+    const near = t.waitP >= 0.2 || (t.buyoutAt && t.buyoutAt >= m.remainTickets * 0.5);
+    t.st = best >= 1 ? (m.estShare > EST_LIMIT ? 'check' : 'now') : near ? 'wait' : 'bad';
+    return t;
+  }
+  function timingLine(t) {
+    const m = t.m;
+    if (t.best >= 1) {
+      return t.buyoutOnly
+        ? `남은 <b>${fmt(m.remainTickets)}장을 전부</b> 살 때만 유리해요 · ${man(m.boardCost)} 필요`
+        : `낱장으로 사도 유리해요 · 회수율 <b>${pct(m.roi, 0)}</b> (장당 평균 ${won(m.ev)}어치)`;
+    }
+    const a = [];
+    if (t.waitN) a.push(`상위상이 안 나가고 <b>${fmt(t.waitN)}장</b> 더 팔리면 본전 <span class="tm-p">가능성 ${t.waitP < 0.01 ? '1% 미만' : pct(t.waitP, 0)}</span>`);
+    if (t.buyoutAt >= 1) a.push(`<b>${fmt(t.buyoutAt)}장</b> 이하로 남으면 전부 구매가 본전`);
+    return a.join('<br>') || (m.topRemain ? '하위상이 다 빠져도 본전이 어려운 판이에요' : '남은 상위상이 없어요');
+  }
+
+  let rankSeq = 0;
   async function loadRanking() {
+    const seq = ++rankSeq;
     const sec = $('#ranking');
     sec.hidden = false;
-    $('#rankList').innerHTML = '<li><div class="sk" style="height:88px"></div></li><li><div class="sk" style="height:88px"></div></li><li><div class="sk" style="height:88px"></div></li>';
+    $('#rankFilter').hidden = true;
+    $('#rankSub').textContent = '진행 중인 쿠지를 불러오는 중…';
+    $('#rankList').innerHTML = '<li><div class="sk" style="height:88px"></div></li>'.repeat(3);
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       const list = await api('/online-kuji/sets');
       const active = (Array.isArray(list) ? list : []).filter((s) => s.status === 'active' && !s.isFree && !s.isPointKuji && num(s.totalCount) > num(s.soldCount));
-      $('#rankSub').textContent = `진행 중인 온라인쿠지 ${active.length}개를 불러오는 중…`;
-      const out = [];
+      await loadMarket(); // 장터 시세를 먼저 받아야 순위가 추정값으로만 계산되지 않음
+      const sets = [];
       let i = 0;
       const worker = async () => {
         while (i < active.length) {
           const s = active[i++];
-          try { const d = await api(`/online-kuji/sets/${encodeURIComponent(s.id)}`); out.push(analyze(d)); } catch (e) { console.warn('rank skip', s.id, e.message); }
+          try { sets.push(await api(`/online-kuji/sets/${encodeURIComponent(s.id)}`)); } catch (e) { console.warn('rank skip', s.id, e.message); }
+          if (seq === rankSeq) $('#rankSub').textContent = `쿠지 ${sets.length}/${active.length}개 분석 중…`;
         }
       };
       await Promise.all([worker(), worker(), worker()]);
-      out.sort((a, b) => b.score - a.score || b.roi - a.roi);
-      S.rankCache = out;
-      renderRanking(out);
+      if (seq !== rankSeq) return;
+      if (active.length && !sets.length) throw new Error('세트 정보를 받지 못했어요');
+      S.rankCache = { sets, missed: active.length - sets.length, at: new Date() };
+      S.rankFilter = 'all';
+      renderRanking();
       const [k, t] = modeLabel(); setPill(k, t);
     } catch (err) {
+      if (seq !== rankSeq) return;
       sec.hidden = true;
       if (err instanceof NeedConnect) {
         $('#connectPanel').hidden = false; setPill('idle', '연결 필요');
         $('#connectPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        toast('랭킹은 실시간 연결 후 볼 수 있어요. 데모로도 체험할 수 있어요.');
-      } else { toast(`랭킹을 불러오지 못했어요 (${err.message})`); }
+        toast('순위는 실시간 연결 후 볼 수 있어요. 데모로도 체험할 수 있어요.');
+      } else { toast(`순위를 불러오지 못했어요 (${err.message})`); }
     }
   }
-  function renderRanking(out) {
-    $('#rankSub').textContent = `진행 중인 ${out.length}개 쿠지를 꿀지수 순으로 정렬했어요${S.mode === 'demo' ? ' (데모 스냅샷)' : ''}. 시세 입력값이 바뀌면 순위도 바뀌어요.`;
-    $('#rankList').innerHTML = out.map((m, i) => {
-      const v = verdictOf(m);
-      const color = { 'v-great': 'var(--good)', 'v-good': '#ca8a04', 'v-hold': 'var(--warn)', 'v-bad': 'var(--bad)' }[v.cls];
+  function renderRanking() {
+    const c = S.rankCache;
+    if (!c) return;
+    const all = c.sets.map((s) => timing(analyze(s))).filter((t) => t.m.remainTickets > 0 && !t.m.ended)
+      .sort((a, b) => TM[a.st].o - TM[b.st].o || b.best - a.best);
+    const f = S.rankFilter || 'all';
+    const rows = f === 'all' ? all : all.filter((t) => t.st === f);
+    const nowN = all.filter((t) => t.st === 'now').length;
+    const at = S.mode === 'demo' && S.sample?.capturedAt ? `${new Date(S.sample.capturedAt).toLocaleDateString('ko-KR')} 데모 스냅샷` : `${c.at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 기준`;
+    $('#rankSub').textContent = `${all.length}개 중 지금 유리한 쿠지 ${nowN}개 · ${at}${c.missed ? ` · ${c.missed}개는 불러오지 못했어요` : ''}`;
+    $('#rankFilter').hidden = false;
+    $('#rankFilter').innerHTML = ['all', ...Object.keys(TM)].map((k) => {
+      const n = k === 'all' ? all.length : all.filter((t) => t.st === k).length;
+      return `<button type="button" class="seg-btn${k === f ? ' on' : ''}" data-tm="${k}" aria-pressed="${k === f}"${n ? '' : ' disabled'}>${k === 'all' ? '전체' : TM[k].label} ${n}</button>`;
+    }).join('');
+    $('#rankList').innerHTML = rows.map((t) => {
+      const m = t.m, s = TM[t.st];
       return `<li><button class="rank-item" type="button" data-set="${esc(m.set.id)}">
-        <span class="rank-pos">${i + 1}</span>
+        <span class="rank-pos">${all.indexOf(t) + 1}</span>
         ${tile(seasonEmoji(m.set.season))}
-        <span><span class="rank-title">${esc(m.set.title)}</span>
-          <span class="rank-meta"><span>남은 ${fmt(m.remainTickets)}장 · ${man(m.boardCost)}</span><span>상위상 ${fmt(m.topRemain)}개 (${pct(m.pTop, 1)})</span><span>회수율 ${pct(m.roi, 0)}</span></span></span>
-        <span class="rank-score"><strong style="color:${color}">${m.score}</strong><span style="color:${color}">${esc(v.badge)}</span></span>
+        <span><span class="tm-badges"><span class="tm-badge tm-${t.st}"><span aria-hidden="true">${s.icon}</span> ${s.label}</span>${m.set.yongja_mode === true ? '<span class="tag tag-hero">🛡️ 용사</span>' : ''}</span>
+          <span class="rank-title">${esc(m.set.title)}</span>
+          <span class="tm-line">${timingLine(t)}</span>
+          <span class="rank-meta"><span>남은 ${fmt(m.remainTickets)}장 · 장당 ${won(m.price)}</span><span>상위상 ${fmt(m.topRemain)}개 (${pct(m.pTop, 1)})</span>${m.estShare > EST_LIMIT ? `<span>시세 ${pct(m.estShare, 0)} 추정</span>` : ''}</span></span>
+        <span class="rank-score"><strong>${pct(t.best, 0)}</strong><span>${m.boardRoi > m.roi ? '전부 구매 회수율' : '낱장 회수율'}</span></span>
       </button></li>`;
     }).join('') || '<li class="empty">진행 중인 쿠지가 없어요.</li>';
+  }
+
+  // ───────────────────────── 과거 당첨 통계 (종료 세트의 공개 결과표만 사용)
+  const BT = { hot: '많이 나온 칸', gbm: '머신러닝', logit: '로지스틱 회귀' };
+  const times = (r) => `${r.toFixed(2)}배`;
+  async function loadStats() {
+    const sec = $('#stats');
+    sec.hidden = false;
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!S.stats) {
+      try {
+        const r = await fetch('data/stats.json?v=5', { cache: 'no-cache' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        S.stats = await r.json();
+      } catch (e) { $('#statsSub').textContent = `통계를 불러오지 못했어요 (${e.message}). 잠시 후 다시 열어 주세요.`; return; }
+    }
+    renderStats(S.statsDef || '10');
+  }
+  const outOf = (c) => c[0] < c[2] || c[0] > c[3];
+  function heatColor(r) { // 중립 회색 ↔ 파랑(더 나옴) / 빨강(덜 나옴), 0.3~1.7배에서 포화
+    const k = Math.round(clamp(Math.abs(r - 1) / 0.7, 0, 1) * 4);
+    return k ? `var(--hv-${r > 1 ? 'up' : 'dn'}${k})` : 'var(--hv-0)';
+  }
+  function renderStats(def) {
+    const D = S.stats, d = D.defs[def];
+    S.statsDef = def;
+    const day = (t) => new Date(t).toLocaleDateString('ko-KR');
+    $('#statsBody').hidden = false;
+    $$('#statsDef .seg-btn').forEach((b) => { const on = b.dataset.def === def; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#statsSub').textContent = `종료된 쿠지 ${fmt(D.sets)}개 · ${fmt(D.cells)}칸 · 상위상 ${fmt(d.tops)}개 · ${day(D.from)}~${day(D.to)}`;
+
+    const over = d.backtest.filter((b) => b.hit / b.exp > b.hi);
+    const lateOver = over.filter((b) => b.late.hit / b.late.exp > b.late.hi);
+    $('#statsVerdict').innerHTML = !over.length
+      ? '<b>과거 통계로 고른 칸이 무작위보다 낫다는 증거가 없어요.</b><span>쿠지는 세트마다 새로 섞여서 지난 판 결과가 다음 판에 이어지지 않아요. 재미로만 봐 주세요.</span>'
+      : lateOver.length
+        ? `<b>‘${over.map((b) => BT[b.id]).join('·')}’ 성적이 우연 범위를 넘었어요.</b><span>최근 세트에서도 이어져 추가 확인이 필요해요. 그래도 당첨을 보장하지는 않아요.</span>`
+        : `<b>믿고 따라 할 만한 패턴은 확인되지 않았어요.</b><span>${over.map((b) => `‘${BT[b.id]}’이 전체 기간에서는 ${times(b.hit / b.exp)}로 우연 범위를 살짝 넘었지만, 최근 절반에서는 ${times(b.late.hit / b.late.exp)}로 우연 범위 안이에요.`).join(' ')} 쿠지는 세트마다 새로 섞이니 재미로만 봐 주세요.</span>`;
+
+    // 백테스트: 0.7~1.3배 한 축
+    const X = (r) => (clamp(r, 0.7, 1.3) - 0.7) / 0.6 * 100;
+    $('#btDesc').textContent = `앞선 세트로 학습한 뒤, 이후 ${d.testSets}개 세트에서 칸을 5%씩 골라 봤어요. 1.00배가 무작위로 고른 것과 같은 성적이에요.`;
+    $('#btChart').innerHTML = d.backtest.map((b) => {
+      const r = b.hit / b.exp;
+      return `<div class="bt-row" tabindex="0" data-tip="${esc(`${BT[b.id]}|상위상 ${b.hit}개 (무작위 기대 ${b.exp}개)|우연 범위 ${times(b.lo)}~${times(b.hi)}|최근 절반 ${times(b.late.hit / b.late.exp)}`)}">
+        <span class="bt-name">${BT[b.id]}</span>
+        <span class="bt-plot"><i class="bt-band" style="left:${X(b.lo)}%;width:${X(b.hi) - X(b.lo)}%"></i><i class="bt-one"></i><i class="bt-dot" style="left:${X(r)}%"></i></span>
+        <span class="bt-val"><b>${times(r)}</b><small>${b.hit}개 / 기대 ${Math.round(b.exp)}개</small></span></div>`;
+    }).join('') + '<div class="bt-row bt-axis" aria-hidden="true"><span></span><span class="bt-plot"><em style="left:0">0.7</em><em style="left:50%">1.0 무작위</em><em style="left:100%">1.3배</em></span><span></span></div>';
+
+    const out = d.cells.filter(outOf).length;
+    $('#heatDesc').textContent = `우연 범위를 벗어난 칸은 100칸 중 ${out}칸이에요. 완전히 무작위여도 평균 ${d.cellsOutExp}칸은 벗어나요. 칸을 누르면 자세히 보여요.`;
+    $('#heat').innerHTML = d.cells.map((c, i) => {
+      const r = c[0] / c[1], k = Math.abs(r - 1) / 0.7 >= 0.875;
+      return `<button type="button" tabindex="${i ? -1 : 0}" class="${outOf(c) ? 'out' : ''}${k ? ' inv' : ''}" style="background:${heatColor(r)}" aria-label="${i + 1}번째 칸 ${times(r)}" data-tip="${esc(`${i + 1}번째 칸 · ${times(r)}|상위상 ${c[0]}회 (기대 ${c[1].toFixed(1)}회)|우연 범위 ${c[2]}~${c[3]}회 · 세트 ${c[4]}개`)}">${i + 1}</button>`;
+    }).join('');
+
+    const dOut = d.digits.filter(outOf).length;
+    $('#digitDesc').textContent = dOut ? `끝자리 10개 중 ${dOut}개가 우연 범위를 벗어났어요.` : '끝자리 10개 모두 우연 범위 안이에요. 막대는 무작위(1.00배)와의 차이예요.';
+    const order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+    $('#digits').innerHTML = order.map((n) => {
+      const c = d.digits[n], r = c[0] / c[1], hgt = clamp(Math.abs(r - 1) / 0.2, 0, 1) * 50;
+      return `<div class="dg-col" tabindex="0" data-tip="${esc(`끝자리 ${n} · ${times(r)}|상위상 ${fmt(c[0])}개 (기대 ${fmt(c[1])}개)|우연 범위 ${fmt(c[2])}~${fmt(c[3])}개`)}">
+        <span class="dg-plot"><i class="${r >= 1 ? 'up' : 'dn'}" style="height:${hgt.toFixed(1)}%"></i></span><b>${n}</b><small>${r.toFixed(2)}</small></div>`;
+    }).join('');
+
+    $('#statsTable').innerHTML = `<thead><tr><th scope="col">칸</th><th scope="col">당첨</th><th scope="col">기대</th><th scope="col">배율</th><th scope="col">우연 범위</th></tr></thead><tbody>${d.cells.map((c, i) => `<tr><td><b>${i + 1}</b></td><td>${c[0]}</td><td>${c[1].toFixed(1)}</td><td>${times(c[0] / c[1])}</td><td>${c[2]}~${c[3]}${outOf(c) ? ' · 벗어남' : ''}</td></tr>`).join('')}</tbody>`;
+    $('#statsFoot').textContent = `상위상은 각 세트에서 수량이 가장 적은 등급부터 전체의 ${def}%까지로 잡았어요. 50장 이상이고 전체 결과표가 공개된 종료 세트만 썼고, 판매 중인 쿠지의 결과는 포함하지 않아요. ${day(D.generatedAt)} 집계.`;
+    hideTip();
+  }
+  function showTip(el) {
+    const tip = $('#vizTip'), [h, ...rest] = el.dataset.tip.split('|');
+    tip.innerHTML = `<b>${esc(h)}</b>${rest.map((x) => `<span>${esc(x)}</span>`).join('')}`;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, t = tip.offsetHeight;
+    tip.style.left = `${clamp(r.left + r.width / 2 - w / 2, 8, document.documentElement.clientWidth - w - 8)}px`;
+    tip.style.top = `${r.top - t - 8 > 8 ? r.top - t - 8 : r.bottom + 8}px`;
+  }
+  const hideTip = () => { $('#vizTip').hidden = true; };
+  function bindStats() {
+    const box = $('#stats');
+    $('#btnStats').addEventListener('click', loadStats);
+    $('#btnStatsClose').addEventListener('click', () => { box.hidden = true; hideTip(); $('#btnStats').focus(); });
+    $('#statsDef').addEventListener('click', (e) => { const b = e.target.closest('[data-def]'); if (b && S.stats) renderStats(b.dataset.def); });
+    ['pointerover', 'focusin', 'click'].forEach((ev) => box.addEventListener(ev, (e) => { const t = e.target.closest('[data-tip]'); t ? showTip(t) : hideTip(); }));
+    box.addEventListener('pointerleave', hideTip);
+    box.addEventListener('focusout', hideTip);
+    window.addEventListener('scroll', hideTip, { passive: true });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+    $('#heat').addEventListener('keydown', (e) => { // 방향키로 칸 이동 (탭 정지는 1곳)
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 10, ArrowUp: -10 }[e.key];
+      if (!step) return;
+      const cells = $$('#heat button'), i = cells.indexOf(document.activeElement), n = cells[i + step];
+      e.preventDefault();
+      if (n) { cells[i].tabIndex = -1; n.tabIndex = 0; n.focus(); }
+    });
+    $('#rankFilter').addEventListener('click', (e) => { const b = e.target.closest('[data-tm]'); if (b) { S.rankFilter = b.dataset.tm; renderRanking(); } });
   }
 
   // ───────────────────────── 진행 중인 쿠지 피커
@@ -1407,6 +1585,7 @@
   // ───────────────────────── boot
   function boot() {
     bind();
+    bindStats();
     const q = new URLSearchParams(location.search);
     if (q.get('bridge') === '1' && window.opener) {
       bridge.win = window.opener;
@@ -1423,6 +1602,7 @@
     }
     if (id) { $('#linkInput').value = `${SITE}/shop.html?tab=tabOnlineKuji&setId=${id}`; loadSet(id); }
     else if (q.get('rank') === '1') loadRanking();
+    else if (q.get('stats') === '1') loadStats();
     else if (getProxy()) { setPill('live', '프록시 연결됨'); }
   }
 
