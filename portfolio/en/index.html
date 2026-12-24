@@ -546,15 +546,15 @@ dialog[open]{animation:dlg .45s var(--ease)}
       <article class="feat">
         <span class="badge"><i></i>Live</span>
         <h3>SimSim World</h3>
-        <p>A site with personality quizzes to share with friends and two-player brain games. I wrote the plan, trend research and design doc first, and designed the content and game rules myself. Built solo with Claude Code.</p>
+        <p>A site with personality quizzes to share with friends and two-player brain games. I wrote the plan, trend research and design doc first, and designed the content and game rules myself. Built solo with Claude Code. Redesigned in December 2026 around a "day-to-night amusement park" theme.</p>
         <div class="mini">
-          <div><b data-n="6">6</b><span>Personality quizzes</span></div>
-          <div><b data-n="4">4</b><span>2-player brain games</span></div>
+          <div><b data-n="11">11</b><span>Quizzes &amp; balance games</span></div>
+          <div><b data-n="8">8</b><span>Brain &amp; 1-minute arcade games</span></div>
           <div><b data-n="4">4</b><span>Languages (KO·EN·JA·ZH)</span></div>
-          <div><b data-n="63">63</b><span>Automated tests passing</span></div>
+          <div><b data-n="138">138</b><span>Automated tests passing</span></div>
         </div>
-        <p class="mute" style="font-size:15px">Set target metrics first: 1,000 daily visits per quiz, 10% share rate among people who see a result. 3 AI difficulty levels, online matches with friends via invite code, server-side judging (Supabase).</p>
-        <div class="chips"><span>Astro</span><span>TypeScript</span><span>Supabase</span><span>Claude Code</span><span>296 pages</span></div>
+        <p class="mute" style="font-size:15px">Set target metrics first: 1,000 daily visits per quiz, 10% share rate among people who see a result. 3 AI difficulty levels, online matches with friends via invite code, server-side judging (Supabase). The December redesign added balance games, a friend quiz and four one-minute arcade games; of 10 new work-life quizzes, 2 went live first and the rest follow based on how people respond.</p>
+        <div class="chips"><span>Astro</span><span>TypeScript</span><span>Supabase</span><span>Claude Code</span></div>
         <div><a class="btn pri" href="https://simsimworld.github.io/" target="_blank" rel="noopener">Open simsimworld.github.io ↗</a></div>
       </article>
       <div class="stack2">
@@ -593,20 +593,26 @@ dialog[open]{animation:dlg .45s var(--ease)}
           <li>First use: SimSim World dev environment 9 (C) → 19 (B). Also designed 5 role agents</li></ul></div></div>
         <div class="tbl"><table class="rubric"><thead><tr><th>Area</th><th>Steps to a higher score (2 → 5)</th><th>SimSim World</th></tr></thead><tbody><tr><th>Instructions<small>CLAUDE.md, memory</small></th><td>Commands & folder layout → forbid rules with reasons → under 200 lines, updated within 30 days, no overlap with memory</td><td class="sc">1 → 4</td></tr><tr><th>Tools<small>MCP, connectors, plugins</small></th><td>Core tools work → no duplicate connections → unused ones disabled → purpose documented</td><td class="sc">2 → 2</td></tr><tr><th>Procedures<small>Skills, commands</small></th><td>Overlapping skill pairs → project-specific skills → when-to-use stated → top 3 repeated tasks made into skills</td><td class="sc">1 → 1</td></tr><tr><th>Guardrails<small>Permissions, hooks</small></th><td>Deny rules (.env, rm -rf, force push) → auto-check hooks → security check before installs → no exposed secrets</td><td class="sc">1 → 5</td></tr><tr><th>Evals<small>Tests, checklists</small></th><td>Build/test commands → checklist per task → hooks run checklists → before/after comparison logged</td><td class="sc">2 → 4</td></tr><tr><th>Feedback<small>Memory, changelog</small></th><td>Reason and how to apply recorded → changelog → repeated instructions promoted to rules or hooks → weekly retro</td><td class="sc">2 → 3</td></tr></tbody></table></div>
         <div class="chips"><span>Claude Code</span><span>Python</span><span>Skills</span><span>Hooks</span><span>Subagents</span></div></article>
-      <article class="spc"><h3>Two game prototypes</h3><p>Started to practice game design and balance testing myself. I fixed rules and monetization in documents first, separated combat into a seeded simulation, and tuned numbers with bots.</p>
+      <article class="spc"><h3>Three games</h3><p>Started to practice game design and balance testing myself. I fixed rules and monetization in documents first, separated combat into a seeded simulation, and tuned numbers with bots.</p>
         <div class="cols2"><div><h4>Malang Dessert Defenders · mobile app launch target</h4><ul class="li">
           <li>A merge defense game where you summon and merge dessert fairies (strawberry, lemon, mint, choco) to hold the line</li>
           <li>Monetization rule: "sell speed, never the cap". Ranking rewards can't be bought; drop rates disclosed</li>
           <li>Soft-launch targets: D1/D7/D30 40/12/4%, payer conversion 3–5%</li>
-          <li>After a 2D prototype, a 3D look test (Three.js) is in progress</li></ul>
-          <div class="gshots phone"><figure><img src="../img/games/dessert-2d.jpg" alt="2D prototype" loading="lazy"><figcaption>2D prototype</figcaption></figure><figure><img src="../img/games/dessert-3d-title.jpg" alt="3D title" loading="lazy"><figcaption>3D title</figcaption></figure><figure><img src="../img/games/dessert-3d-battle.jpg" alt="3D combat" loading="lazy"><figcaption>3D combat</figcaption></figure></div></div>
+          <li>In December, put a 3D version on the web with AI and friend battles where every merge sends an attack to the other side, endless waves, and a top bar showing who is winning</li></ul>
+          <div class="gshots phone"><figure><img src="../img/games/dessert-web-title.jpg" alt="Web version title screen" loading="lazy"><figcaption>Title</figcaption></figure><figure><img src="../img/games/dessert-web-vs.jpg" alt="Friend battle screen" loading="lazy"><figcaption>Friend battle</figcaption></figure><figure><img src="../img/games/dessert-3d-battle.jpg" alt="3D combat" loading="lazy"><figcaption>3D combat</figcaption></figure></div><p style="margin:10px 0 0"><a href="https://dewey-k.github.io/dessert/" target="_blank" rel="noopener">Play it on the web ↗</a> <span class="mute" style="font-size:13px">(test build, Korean UI, no real payments)</span></p></div>
         <div><h4>FULCRUM · Steam launch target</h4><ul class="li">
           <li>An action roguelite where you push enemies off a tilting board and survive 10 minutes</li>
           <li>4 level-up card types (weapon, gear, board rule, curse) change the board's weight, friction and tilt</li>
           <li>Bot runs across seeds and movement patterns tally survival time, knock-offs and causes of death</li>
           <li>Pass bar: 6 of 8 testers start a 3rd run on their own, median session 25+ minutes</li></ul>
           <div class="gshots wide2"><figure><img src="../img/games/fulcrum-title.jpg" alt="Title" loading="lazy"><figcaption>Title</figcaption></figure><figure><img src="../img/games/fulcrum-card.jpg" alt="Level-up card pick" loading="lazy"><figcaption>Level-up card pick</figcaption></figure><figure><img src="../img/games/fulcrum-play.jpg" alt="Combat at 45% tilt" loading="lazy"><figcaption>Combat at 45% tilt</figcaption></figure><figure><img src="../img/games/fulcrum-report.jpg" alt="End-of-run report" loading="lazy"><figcaption>End-of-run report</figcaption></figure></div></div></div>
-        <div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Claude Code</span><span>In development</span></div></article>
+        <div style="margin:0 0 16px"><h4>APEX PARADOX (working title) · Steam launch target</h4><ul class="li">
+          <li>A racing career game: you debut as a rookie in a legendary era, drive only the deciding moments yourself, and your results rewrite history</li>
+          <li>Failure condition set first: without the player, results match the original standings exactly; with the player, they must change</li>
+          <li>Each season's future is simulated twice (original and changed) on the same random seed, so every difference traces back to the player. The gap from the original standings shows as a 0–100 "history drift" meter in the HUD, commentary and music</li>
+          <li>Demo scope: one 6-race season, 2 rivals, 2 deciding moments per race. All drivers, teams and circuits are fictional. First Windows demo done</li></ul>
+          <div class="gshots" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><figure><img src="../img/games/apex-cockpit.jpg" alt="Cockpit view" loading="lazy"><figcaption>Cockpit view</figcaption></figure><figure><img src="../img/games/apex-night.jpg" alt="Night street circuit" loading="lazy"><figcaption>Night street circuit</figcaption></figure><figure><img src="../img/games/apex-rain.jpg" alt="Wet race" loading="lazy"><figcaption>Wet race</figcaption></figure><figure><img src="../img/games/apex-pass.jpg" alt="Overtake with the history drift meter" loading="lazy"><figcaption>Overtake with history drift meter</figcaption></figure></div></div>
+        <div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Godot</span><span>Blender</span><span>Claude Code</span><span>In development</span></div></article>
     </div>
   </div>
 </section>

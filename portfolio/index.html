@@ -546,15 +546,15 @@ dialog[open]{animation:dlg .45s var(--ease)}
       <article class="feat">
         <span class="badge"><i></i>공개 중</span>
         <h3>심심월드</h3>
-        <p>친구에게 공유하며 노는 심리테스트와 2인 두뇌 게임을 모은 사이트. 기획서·트렌드 조사·설계서를 먼저 쓰고, 콘텐츠와 게임 규칙은 직접 설계. 개발은 Claude Code를 활용해 혼자 진행했습니다.</p>
+        <p>친구에게 공유하며 노는 1분 테스트와 두뇌 게임을 모은 사이트. 기획서·트렌드 조사·설계서를 먼저 쓰고, 콘텐츠와 게임 규칙은 직접 설계. 개발은 Claude Code를 활용해 혼자 진행했습니다. 2026년 12월 "낮에서 밤으로 가는 놀이공원" 콘셉트로 전면 개편했습니다.</p>
         <div class="mini">
-          <div><b data-n="6">6</b><span>심리테스트</span></div>
-          <div><b data-n="4">4</b><span>2인 두뇌 게임</span></div>
+          <div><b data-n="11">11</b><span>테스트·밸런스 게임</span></div>
+          <div><b data-n="8">8</b><span>두뇌 게임·1분 오락실</span></div>
           <div><b data-n="4">4</b><span>언어 (한·영·일·중)</span></div>
-          <div><b data-n="63">63</b><span>자동 테스트 통과</span></div>
+          <div><b data-n="138">138</b><span>자동 테스트 통과</span></div>
         </div>
-        <p class="mute" style="font-size:15px">목표 지표를 먼저 정함: 테스트 1개당 하루 방문 1,000명, 결과를 본 사람 중 공유율 10%. AI 대전 3단계와 초대코드 친구 온라인 대전, 판정은 서버(Supabase)에서 처리.</p>
-        <div class="chips"><span>Astro</span><span>TypeScript</span><span>Supabase</span><span>Claude Code</span><span>페이지 296개</span></div>
+        <p class="mute" style="font-size:15px">목표 지표를 먼저 정함: 테스트 1개당 하루 방문 1,000명, 결과를 본 사람 중 공유율 10%. AI 대전 3단계와 초대코드 친구 온라인 대전, 판정은 서버(Supabase)에서 처리. 12월 개편 때 밸런스 게임·친구 퀴즈·1분 오락실 4종을 더하고, 직장 생활 테스트 10종은 2종만 먼저 공개해 반응을 보며 순차 공개합니다.</p>
+        <div class="chips"><span>Astro</span><span>TypeScript</span><span>Supabase</span><span>Claude Code</span></div>
         <div><a class="btn pri" href="https://simsimworld.github.io/" target="_blank" rel="noopener">simsimworld.github.io 열기 ↗</a></div>
       </article>
       <div class="stack2">
@@ -593,20 +593,26 @@ dialog[open]{animation:dlg .45s var(--ease)}
           <li>첫 적용: 심심월드 개발 환경 9점(C) → 19점(B). 역할별 에이전트 5종도 설계</li></ul></div></div>
         <div class="tbl"><table class="rubric"><thead><tr><th>영역</th><th>점수가 오르는 단계 (2점 → 5점)</th><th>심심월드</th></tr></thead><tbody><tr><th>지시문<small>CLAUDE.md·메모리</small></th><td>명령·폴더 구조 → 금지 규칙과 이유 → 200줄 이하, 30일 내 갱신, 메모리와 중복 없음</td><td class="sc">1 → 4</td></tr><tr><th>도구<small>MCP·커넥터·플러그인</small></th><td>핵심 도구 동작 → 중복 연결 없음 → 미사용 비활성화 → 용도 문서화</td><td class="sc">2 → 2</td></tr><tr><th>절차<small>스킬·커맨드</small></th><td>겹치는 스킬 쌍 수 → 프로젝트 전용 스킬 → 사용 시점 명시 → 반복 작업 상위 3개 스킬화</td><td class="sc">1 → 1</td></tr><tr><th>가드레일<small>권한·훅</small></th><td>차단 규칙(.env, rm -rf, 강제 push) → 자동 검사 훅 → 설치 전 보안 점검 → 비밀값 노출 없음</td><td class="sc">1 → 5</td></tr><tr><th>평가<small>테스트·체크리스트</small></th><td>빌드·테스트 명령 → 작업별 체크리스트 → 훅이 체크리스트 자동 실행 → 변경 전후 비교 기록</td><td class="sc">2 → 4</td></tr><tr><th>피드백<small>메모리·변경 이력</small></th><td>이유·적용법 기록 → 변경 이력 → 반복 지시를 규칙·훅으로 승격 → 주 1회 회고</td><td class="sc">2 → 3</td></tr></tbody></table></div>
         <div class="chips"><span>Claude Code</span><span>Python</span><span>Skills</span><span>Hooks</span><span>Subagents</span></div></article>
-      <article class="spc"><h3>게임 프로토타입 2종</h3><p>게임 기획과 밸런스 검증을 직접 해 보려고 시작. 규칙·과금 구조를 먼저 문서로 정하고, 전투를 시드 기반 시뮬레이션으로 분리해 봇으로 수치를 조정했습니다.</p>
+      <article class="spc"><h3>게임 프로젝트 3종</h3><p>게임 기획과 밸런스 검증을 직접 해 보려고 시작. 규칙·과금 구조를 먼저 문서로 정하고, 전투를 시드 기반 시뮬레이션으로 분리해 봇으로 수치를 조정했습니다.</p>
         <div class="cols2"><div><h4>말랑 디저트 수비대 · 모바일 앱 출시 목표</h4><ul class="li">
           <li>디저트 요정(딸기·레몬·민트·초코)을 소환·합성해 막는 머지 디펜스</li>
           <li>과금 원칙 "속도는 팔고 상한은 팔지 않는다". 순위 보상은 구매 불가, 확률 공시</li>
           <li>소프트런칭 목표: D1/D7/D30 40/12/4%, 결제 전환율 3~5%</li>
-          <li>2D 프로토타입 후 3D 룩 테스트(Three.js) 진행 중</li></ul>
-          <div class="gshots phone"><figure><img src="img/games/dessert-2d.jpg" alt="2D 프로토타입" loading="lazy"><figcaption>2D 프로토타입</figcaption></figure><figure><img src="img/games/dessert-3d-title.jpg" alt="3D 타이틀" loading="lazy"><figcaption>3D 타이틀</figcaption></figure><figure><img src="img/games/dessert-3d-battle.jpg" alt="3D 전투" loading="lazy"><figcaption>3D 전투</figcaption></figure></div></div>
+          <li>12월 3D 버전을 웹에 공개. 합성할 때마다 상대에게 공격이 넘어가는 AI·친구 대결, 끝없는 웨이브, 누가 이기고 있는지 보여 주는 상단 막대 추가</li></ul>
+          <div class="gshots phone"><figure><img src="img/games/dessert-web-title.jpg" alt="웹 버전 타이틀" loading="lazy"><figcaption>타이틀</figcaption></figure><figure><img src="img/games/dessert-web-vs.jpg" alt="친구 대결 화면" loading="lazy"><figcaption>친구 대결</figcaption></figure><figure><img src="img/games/dessert-3d-battle.jpg" alt="3D 전투" loading="lazy"><figcaption>3D 전투</figcaption></figure></div><p style="margin:10px 0 0"><a href="https://dewey-k.github.io/dessert/" target="_blank" rel="noopener">웹에서 해 보기 ↗</a> <span class="mute" style="font-size:13px">(테스트 버전, 실제 결제 없음)</span></p></div>
         <div><h4>기울기판(FULCRUM) · Steam 출시 목표</h4><ul class="li">
           <li>기울어지는 판 위에서 적을 밀어 떨어뜨리며 10분을 버티는 액션 로그라이트</li>
           <li>레벨업 카드 4종류(무기·장비·판 규칙·저주)로 판의 무게·마찰·기울기를 바꿈</li>
           <li>시드 × 이동 패턴별 봇 실험으로 생존 시간·떨어뜨린 수·사망 원인 집계</li>
           <li>통과 기준: 테스터 8명 중 6명 이상이 3번째 판을 스스로 시작, 세션 중앙값 25분 이상</li></ul>
           <div class="gshots wide2"><figure><img src="img/games/fulcrum-title.jpg" alt="타이틀" loading="lazy"><figcaption>타이틀</figcaption></figure><figure><img src="img/games/fulcrum-card.jpg" alt="레벨업 카드 선택" loading="lazy"><figcaption>레벨업 카드 선택</figcaption></figure><figure><img src="img/games/fulcrum-play.jpg" alt="기울기 45% 전투" loading="lazy"><figcaption>기울기 45% 전투</figcaption></figure><figure><img src="img/games/fulcrum-report.jpg" alt="판 종료 리포트" loading="lazy"><figcaption>판 종료 리포트</figcaption></figure></div></div></div>
-        <div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Claude Code</span><span>개발 중</span></div></article>
+        <div style="margin:0 0 16px"><h4>APEX PARADOX (가제) · Steam 출시 목표</h4><ul class="li">
+          <li>전설의 시대에 데뷔한 신인이 되어 승부처만 직접 운전하는 레이싱 커리어 게임. 내 운전 결과에 따라 원래 역사가 바뀜</li>
+          <li>실패 조건을 먼저 정함: 개입하지 않으면 결과가 원래 순위와 정확히 같고, 개입하면 달라져야 함</li>
+          <li>시즌 뒤 미래 연표를 같은 난수로 두 번(원래·변경) 계산해 차이가 모두 플레이어 때문이 되게 함. 원래 순위와의 차이를 "역사 이탈도" 0~100으로 화면·중계·음악에 반영</li>
+          <li>데모 범위: 1시즌 6경기, 라이벌 2명, 경기당 승부처 2회. 드라이버·팀·서킷은 모두 가상, 첫 Windows 데모 완성</li></ul>
+          <div class="gshots" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><figure><img src="img/games/apex-cockpit.jpg" alt="콕핏 시점" loading="lazy"><figcaption>콕핏 시점</figcaption></figure><figure><img src="img/games/apex-night.jpg" alt="야간 시가지 서킷" loading="lazy"><figcaption>야간 시가지 서킷</figcaption></figure><figure><img src="img/games/apex-rain.jpg" alt="빗길 경기" loading="lazy"><figcaption>빗길 경기</figcaption></figure><figure><img src="img/games/apex-pass.jpg" alt="추월과 역사 이탈도 표시" loading="lazy"><figcaption>추월 · 역사 이탈도 표시</figcaption></figure></div></div>
+        <div class="chips"><span>TypeScript</span><span>Phaser</span><span>Three.js</span><span>Godot</span><span>Blender</span><span>Claude Code</span><span>개발 중</span></div></article>
     </div>
   </div>
 </section>
