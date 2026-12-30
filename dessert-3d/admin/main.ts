@@ -17,11 +17,17 @@ let me: { name: string; role: 'owner' | 'operator' } | null = null;
 const owner = () => me?.role === 'owner';
 const APP: Record<App, string> = { dessert: '디저트 수비대', simsim: '심심월드' };
 const RIDES: Record<string, string> = {
-  'ai-coworker': 'AI 업무 스타일 테스트', 'balance-life': '인생 밸런스 게임', 'balance-love': '연애 밸런스 게임', 'company-match': '직장 성향 테스트', 'customer-hero': '고객 응대 유형 테스트',
-  'friend-quiz': '친구 퀴즈', 'idol-debut': '아이돌 포지션 테스트', 'love-winter-snack': '겨울 간식 연인 테스트', 'past-life': '나의 전생 프로필', 'profile-card': '프로필 카드 만들기', 'year-end-2026': '2026 연말정산',
-  reaction: '반응 속도', ten: '10초 맞히기', odd: '다른 하나 찾기', memory: '기억력', shade: '그늘 게임', fence: '울타리', 'one-more': '한 장 더', 'chip-omok': '칩 오목',
+  'ai-coworker': 'AI 업무 스타일 테스트', 'customer-hero': '고객 응대 유형 테스트', 'company-match': '직장 성향 테스트', 'idol-debut': '아이돌 포지션 테스트', 'love-winter-snack': '겨울 간식 연인 테스트', 'year-end-2026': '2026 연말정산', 'past-life': '나의 전생 프로필', 'profile-card': '프로필 카드 만들기',
+  'balance-life': '인생 밸런스 게임', 'balance-love': '연애 밸런스 게임', 'friend-quiz': '친구 퀴즈', reaction: '번쩍 반응 속도', ten: '딱 10초', odd: '다른 젤리 찾기', memory: '친구 짝 맞추기', shade: '명암 큐브', fence: '울타리 땅따먹기', 'one-more': '한 장 더?', 'chip-omok': '칩 오목',
 };
-const rideName = (id: string) => RIDES[id.replace(/-online$/, '')] ? RIDES[id.replace(/-online$/, '')] + (id.endsWith('-online') ? ' (온라인)' : '') : id;
+/** Made but not released yet: named here so their numbers read well the day they go live. */
+const SOON: Record<string, string> = {
+  'side-quest': '사이드 프로젝트 유형 테스트', 'dream-team': '서비스 팀 직무 테스트', 'balance-work': '직장인 밸런스 게임', 'customer-me': '고객 유형 테스트', deadline: '일정 관리 유형 테스트', meeting: '회의 유형 테스트', 'work-battery': '직장인 에너지 테스트', 'work-chat': '직장인 말투 테스트', today: '오늘의 캡슐',
+};
+const rideName = (id: string) => {
+  const name = { ...SOON, ...RIDES }[id.replace(/-online$/, '')];
+  return name ? name + (id.endsWith('-online') ? ' (친구 방)' : '') : id;
+};
 
 const SAY: Record<string, string> = {
   not_admin: '관리자로 등록되지 않은 계정이에요.', owner_only: '대표 관리자만 할 수 있어요.', over_limit: '직원 계정은 한 번에 보석 5,000개까지 보낼 수 있어요.',
@@ -271,7 +277,7 @@ async function pageCoupon(el: HTMLElement) {
 interface NoticeRow { id: number; app: App; tag: string; title: string; body: string; link: string; active: boolean; starts_at: string; ends_at: string }
 async function pageNews(el: HTMLElement) {
   const list = await rpc<NoticeRow[]>('adm_notices');
-  put(el, html`<h1>소식</h1><p class="lead">디저트 수비대는 로비의 소식 버튼에, 심심월드는 첫 화면 위쪽 한 줄 알림에 보여요.</p>
+  put(el, html`<h1>소식</h1><p class="lead">디저트 수비대는 로비의 소식 버튼에, 심심월드는 한국어 첫 화면 맨 위 한 줄 알림에 보여요.</p>
     <form id="f" class="form"><input type="hidden" name="id" />
       <fieldset class="seg"><legend>어디에 올리나요</legend><label><input type="radio" name="app" value="dessert" checked /><span>${APP.dessert}</span></label><label><input type="radio" name="app" value="simsim" /><span>${APP.simsim}</span></label></fieldset>
       <fieldset class="seg"><legend>종류</legend>${['공지', '이벤트', '업데이트'].map((t, i) => html`<label><input type="radio" name="tag" value="${t}" ${i ? '' : 'checked'} /><span>${t}</span></label>`)}</fieldset>

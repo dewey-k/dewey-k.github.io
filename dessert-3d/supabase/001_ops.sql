@@ -68,6 +68,9 @@ create table public.notices (
   created_at timestamptz not null default now()
 );
 
+-- 접속 주소를 그대로 두지 않고, 이 서버만 아는 임의 값과 섞어 되돌릴 수 없게 만든다
+create table public.salt (v text not null);
+insert into public.salt values (gen_random_uuid()::text || gen_random_uuid()::text);
 -- 여기 값은 누구나 읽을 수 있다(점검 안내, 이벤트, 광고 켜기). 비밀 값을 넣지 않는다.
 create table public.settings (app text not null check (app in ('dessert','simsim')), key text not null, value jsonb not null, updated_at timestamptz not null default now(), primary key (app, key));
 
@@ -86,7 +89,7 @@ create table public.admins (user_id uuid primary key references auth.users on de
 create table public.admin_log (id bigint generated always as identity primary key, admin_id uuid, admin_name text not null, action text not null, detail jsonb not null default '{}', at timestamptz not null default now());
 
 do $$ declare t text; begin
-  foreach t in array array['players','player_days','transfers','mails','mail_claims','coupons','coupon_uses','notices','settings','scores','paid_weeks','counters','rate_limits','admins','admin_log'] loop
+  foreach t in array array['players','player_days','transfers','mails','mail_claims','coupons','coupon_uses','notices','settings','scores','paid_weeks','counters','rate_limits','salt','admins','admin_log'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -115,7 +118,7 @@ declare h json; ip text; b text; s timestamptz; c int;
 begin
   begin h := current_setting('request.headers', true)::json; exception when others then h := null; end;
   ip := coalesce(h->>'cf-connecting-ip', split_part(h->>'x-forwarded-for', ',', 1), '-');
-  b := p_what || ':' || encode(sha256(convert_to(ip || current_date::text || current_database(), 'UTF8')), 'hex');
+  b := p_what || ':' || encode(sha256(convert_to(ip || current_date::text || (select v from public.salt), 'UTF8')), 'hex');
   s := to_timestamp(floor(extract(epoch from now()) / p_secs) * p_secs);
   insert into public.rate_limits values (b, s, 1) on conflict (bucket, slot) do update set n = public.rate_limits.n + 1 returning n into c;
   if c = 1 then delete from public.rate_limits where slot < now() - interval '1 hour'; end if;
