@@ -10,7 +10,7 @@ const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const userOf = (id: string) => ({ id, aud: 'authenticated', role: 'authenticated', email: Object.keys(USERS).find((k) => USERS[k] === id), app_metadata: {}, user_metadata: {}, factors: [], created_at: new Date().toISOString() });
 const session = (id: string) => {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  return { access_token: `${b64({ alg: 'none' })}.${b64({ sub: id, aal: 'aal1', exp, role: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: userOf(id) };
+  return { access_token: `${b64({ alg: 'none' })}.${b64({ sub: id, aal: 'aal1', exp, role: 'authenticated' })}.c2ln`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: userOf(id) };
 };
 // a believable two weeks of numbers so the dashboard can be judged
 const NAMES = ['딸기왕', '말랑이', '쿠키요정', '민트초코', '레몬톡', '마카롱', '푸딩러버', '달콤이', '젤리곰', '초코송이', '허니버터', '붕어빵'];
