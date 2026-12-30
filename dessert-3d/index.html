@@ -5,6 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#dff0cf" />
   <title>말랑 디저트 수비대</title>
+  <meta name="description" content="소환하고 합성해서 진열장을 지켜요. 설치 없이 바로 하는 귀여운 3D 디펜스 게임." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="디저트 수비대" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="말랑 디저트 수비대" />
+  <meta property="og:description" content="소환하고 합성해서 진열장을 지켜요. 친구랑 대결도 할 수 있어요." />
+  <meta property="og:image" content="https://dewey-k.github.io/dessert/og.png" />
+  <meta property="og:url" content="https://dewey-k.github.io/dessert/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    #splash { position: absolute; inset: 0; z-index: 50; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2cqw; background: #dff0cf; transition: opacity 0.35s; }
+    #splash.go { opacity: 0; pointer-events: none; }
+    #splash p { width: 100%; margin: 0 0 6cqw; text-align: center; font: 700 9cqw/1.15 system-ui, sans-serif; color: #6b4a3c; }
+    #splash p span { display: block; }
+    #splash i { width: 5cqw; height: 5cqw; border-radius: 50%; background: #ffa3b3; animation: hop 0.6s ease-in-out infinite alternate; }
+    #splash i:nth-of-type(2) { background: #ffdc78; animation-delay: 0.15s; }
+    #splash i:nth-of-type(3) { background: #8fdcc0; animation-delay: 0.3s; }
+    @keyframes hop { to { transform: translateY(-3cqw); } }
+    @media (prefers-reduced-motion: reduce) { #splash i { animation: none; } }
+  </style>
 </head>
 <body>
   <div id="app" class="in-lobby">
@@ -91,12 +114,18 @@
 
     <section id="start" class="start">
       <div class="lobby-top">
-        <div class="pill best">최고 <b id="bestWave">-</b></div>
+        <button class="chip" id="profileBtn" aria-label="내 프로필"><span class="chip-f"><img id="chipFace" alt="" /></span><span class="chip-t"><b id="chipNick">별명 정하기</b><span><em id="chipLv">Lv.1</em><i class="chip-b"><i id="chipBar"></i></i></span></span></button>
         <button class="round" id="setBtn" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9" /><circle cx="15.500" cy="7" r="2.300" /><circle cx="8.500" cy="17" r="2.300" /></svg></button>
         <button class="pill gem-pill" id="gemTop" aria-label="보석 상점"><i class="gem"></i><b id="gems">0</b><span class="plus">+</span></button>
       </div>
-      <div class="logo"><span>말랑</span><span>디저트 수비대</span></div>
+      <h1 class="logo"><span>말랑</span><span>디저트 수비대</span></h1>
+      <nav class="side" aria-label="소식과 선물">
+        <button id="mailBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.500" width="18" height="13" rx="3" fill="#ffc4cd" /><path d="M4 7.500l8 6 8-6" /></svg>우편함<i class="dot" id="mailDot" hidden></i></button>
+        <button id="rankBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="#ffdc78" /><path d="M7 5.500H4c0 3 1 5 3.500 5M17 5.500h3c0 3-1 5-3.500 5M12 14v3M8.500 20h7l-1-3h-5z" /></svg>랭킹</button>
+        <button id="newsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4l3 .5 1.500 5h2.500l-1-4.500 9 3.500v-13l-9 3.500z" fill="#a8e6cd" /></svg>소식<i class="dot" id="newsDot" hidden></i></button>
+      </nav>
       <div class="lobby-main">
+        <button class="event" id="event" hidden><i class="gem"></i><span id="eventName"></span></button>
         <div class="diffs" id="diffs" role="radiogroup" aria-label="난이도"></div>
         <button class="cta" id="startBtn">게임 시작 <small id="startSub">30 웨이브</small></button>
         <div class="vs-row">
@@ -107,9 +136,8 @@
           <button id="questBtn"><span class="d-ico quest"></span>미션<i class="dot" id="questDot" hidden></i></button>
           <button id="dressBtn"><span class="d-ico dress"></span>꾸미기</button>
           <button id="dexBtn"><span class="d-ico dex"></span>도감</button>
-          <button id="shopBtn"><span class="d-ico shop"></span>상점</button>
+          <button id="shopBtn"><span class="d-ico shop"></span>상점<i class="dot" id="shopDot" hidden></i></button>
         </nav>
-        <small class="fine">테스트 버전 · 실제 결제는 일어나지 않아요</small>
       </div>
     </section>
 
@@ -128,7 +156,7 @@
     <section id="dex" class="overlay sheet-wrap" hidden>
       <div class="sheet">
         <header class="sheet-h"><h2>도감</h2><span class="dex-n" id="dexN"></span><button class="x" data-close aria-label="닫기">×</button></header>
-        <nav class="tabs" role="tablist"><button role="tab" data-d="fairy">요정</button><button role="tab" data-d="enemy">적</button><button role="tab" data-d="score">내 기록</button></nav>
+        <nav class="tabs" role="tablist"><button role="tab" data-d="fairy">요정</button><button role="tab" data-d="enemy">적</button></nav>
         <div class="sheet-body" id="dexBody"></div>
       </div>
     </section>
@@ -166,12 +194,42 @@
     <section id="shop" class="overlay sheet-wrap" hidden>
       <div class="sheet">
         <header class="sheet-h">
-          <h2>보석 상점</h2>
+          <h2>상점</h2>
           <div class="pill gem-pill sm"><i class="gem"></i><b class="gemsNow">0</b></div>
           <button class="x" data-close aria-label="닫기">×</button>
         </header>
-        <div class="packs" id="packs"></div>
-        <p class="note">테스트 결제예요. 실제 돈은 나가지 않아요.</p>
+        <div class="sheet-body" id="shopBody"></div>
+        <p class="note">꾸미기는 모양만 바꾸고 능력치는 그대로예요.</p>
+      </div>
+    </section>
+
+    <section id="rank" class="overlay sheet-wrap" role="dialog" aria-label="랭킹" hidden>
+      <div class="sheet">
+        <header class="sheet-h"><h2>랭킹</h2><button class="x" data-close aria-label="닫기">×</button></header>
+        <nav class="tabs" role="tablist"><button role="tab" data-r="now">이번 주</button><button role="tab" data-r="last">지난주</button><button role="tab" data-r="mine">내 기록</button></nav>
+        <div class="sheet-body" id="rankBody"></div>
+        <div id="rankMine" hidden></div>
+      </div>
+    </section>
+
+    <section id="mail" class="overlay sheet-wrap" role="dialog" aria-label="우편함" hidden>
+      <div class="sheet">
+        <header class="sheet-h"><h2>우편함</h2><button class="x" data-close aria-label="닫기">×</button></header>
+        <div class="sheet-body" id="mailBody"></div>
+      </div>
+    </section>
+
+    <section id="news" class="overlay sheet-wrap" role="dialog" aria-label="소식" hidden>
+      <div class="sheet">
+        <header class="sheet-h"><h2>소식</h2><button class="x" data-close aria-label="닫기">×</button></header>
+        <div class="sheet-body" id="newsBody"></div>
+      </div>
+    </section>
+
+    <section id="profile" class="overlay sheet-wrap" role="dialog" aria-label="내 프로필" hidden>
+      <div class="sheet">
+        <header class="sheet-h"><h2>내 프로필</h2><button class="x" data-close aria-label="닫기">×</button></header>
+        <div class="sheet-body" id="profileBody"></div>
       </div>
     </section>
 
@@ -191,9 +249,11 @@
         <div class="score" id="overScore"></div>
         <div class="mvp" id="overMvp"></div>
         <div class="stats" id="overStats"></div>
-        <div class="earn"><i class="gem"></i><b id="overGems">+0</b> 획득</div>
+        <div class="gain"><div class="earn"><i class="gem"></i><b id="overGems">+0</b></div><div class="xp" id="overXp"></div></div>
+        <p class="lvup" id="overLv" hidden></p>
         <p class="hint" id="overHint"></p>
         <button class="cta endless" id="endless" hidden>무한 모드로 이어하기</button>
+        <button class="link share-link" id="shareBtn">결과 자랑하기</button>
         <div class="row2"><button class="cta ghost" id="toLobby">로비로</button><button class="cta" id="again">다시 하기</button></div>
       </div>
     </section>
@@ -207,6 +267,10 @@
       </div>
     </section>
 
+    <section id="maint" class="overlay dim" hidden>
+      <div class="card"><h2 id="maintTitle"></h2><p id="maintText"></p><button class="cta" id="maintBtn"></button></div>
+    </section>
+
     <section id="confirm" class="overlay" hidden>
       <div class="card">
         <h2 id="cfTitle">구매할까요?</h2>
@@ -214,6 +278,8 @@
         <div class="row2"><button class="cta ghost" id="cfNo">취소</button><button class="cta" id="cfYes">구매</button></div>
       </div>
     </section>
+    <div id="toast" role="status" hidden></div>
+    <div id="splash"><p><span>말랑</span><span>디저트 수비대</span></p><i></i><i></i><i></i></div>
   </div>
   <script type="module" src="/src/main.ts"></script>
 </body>

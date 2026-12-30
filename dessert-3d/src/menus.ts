@@ -18,11 +18,11 @@ export function refreshPortraits() {
 export function syncGems() {
   $('gems').textContent = fmt(save.gems);
   document.querySelectorAll('.gemsNow').forEach((el) => (el.textContent = fmt(save.gems)));
-  $('bestWave').textContent = Meta.bestText();
   $('vsRecord').textContent = `${save.vsWins}승 ${save.vsLosses}패`;
   $('questDot').hidden = !Meta.hasReward();
+  $('shopDot').hidden = save.freeGem === Meta.today();
 }
-const tabs = (sel: string, key: string, now: string) =>
+export const tabs = (sel: string, key: string, now: string) =>
   document.querySelectorAll<HTMLElement>(`${sel} .tabs button`).forEach((t) => {
     t.classList.toggle('on', t.dataset[key] === now);
     t.setAttribute('aria-selected', String(t.dataset[key] === now));
@@ -84,8 +84,8 @@ function renderDress() {
       ? `<span class="cos-img ${c.kind} ${c.id}"></span>`
       : `<img class="cos-img" src="${portrait(dressFam, c.kind === 'hat' ? { skin: save.skin[dressFam], hat: c.id } : { skin: c.id, hat: save.hat[dressFam] }, 1)}" alt="">`;
     return `<button class="cos${on ? ' on' : ''}${owned ? ' owned' : ''}" data-cos="${c.id}">
-      ${c.tag && !owned ? `<span class="ptag">${c.tag}</span>` : ''}${img}<b>${c.name}</b>
-      <span class="cos-st">${on ? '장착 중' : owned ? '장착' : `<i class="gem"></i>${fmt(c.price)}`}</span></button>`;
+      ${owned ? '' : Meta.priceOf(c) < c.price ? '<span class="ptag sale">오늘 30%</span>' : c.tag ? `<span class="ptag">${c.tag}</span>` : ''}${img}<b>${c.name}</b>
+      <span class="cos-st">${on ? '장착 중' : owned ? '장착' : `<i class="gem"></i>${fmt(Meta.priceOf(c))}`}</span></button>`;
   }).join('');
   syncGems();
 }
@@ -106,15 +106,36 @@ export function openDress() {
 }
 
 // ---- shop ----
+function buy(c: Meta.Cos, after: () => void) {
+  const price = Meta.priceOf(c);
+  if (save.gems < price) {
+    sfx.denied();
+    confirmBox('보석이 부족해요', `${c.name}에는 보석 <b>${fmt(price)}</b>개가 필요해요.<br>지금 <b>${fmt(save.gems)}</b>개 있어요.<br><small>매일 미션, 출석, 레벨 업으로 모을 수 있어요.</small>`, '미션 보기', openQuest);
+    return;
+  }
+  confirmBox(c.name, `보석 <b>${fmt(price)}</b>개로 구매할까요?<br><small>능력치에는 영향이 없는 꾸미기 아이템이에요.</small>`, '구매', () => {
+    save.gems -= price;
+    save.owned.push(c.id);
+    Meta.store();
+    sfx.win();
+    after();
+  });
+}
+const cosPic = (c: Meta.Cos) => (c.kind === 'fx' || c.kind === 'theme' ? `<span class="cos-img ${c.kind} ${c.id}"></span>` : `<img class="cos-img" src="${portrait(c.fam ?? 0, c.kind === 'hat' ? { skin: null, hat: c.id } : { skin: c.id, hat: null }, 1)}" alt="">`);
+const KIND = { hat: '모자', skin: '스킨', fx: '이펙트', theme: '진열장' };
 export function openShop() {
-  $('packs').innerHTML = Meta.PACKS.map((p, i) => {
-    const first = i === 0 && save.firstBuy;
-    return `<button class="pack" data-pack="${i}">
-      ${p.tag && (i !== 0 || save.firstBuy) ? `<span class="ptag">${p.tag}</span>` : ''}
-      <span class="gem-stack">${'<i class="gem"></i>'.repeat(Math.min(5, i + 1))}</span>
-      <b>${fmt(first ? p.gems * 2 : p.gems)}</b><span class="pname">${p.name}</span><span class="price">₩${fmt(p.krw)}</span>
-    </button>`;
-  }).join('');
+  const got = save.freeGem === Meta.today();
+  $('shopBody').innerHTML = `
+    <div class="q-card row free"><span class="gem-stack"><i class="gem"></i><i class="gem"></i><i class="gem"></i></span><div class="q-t"><b>오늘의 무료 보석</b><small>매일 한 번 받을 수 있어요</small></div>
+      <button class="claim ${got ? 'done' : 'ready'}" id="freeBtn" ${got ? 'disabled' : ''}>${got ? '내일 또 와요' : `<i class="gem"></i>${Meta.FREE_GEMS}`}</button></div>
+    <h3>오늘만 30% 할인</h3>
+    <div class="deal-grid">${Meta.deals().map((c) => {
+      const own = save.owned.includes(c.id);
+      return `<button class="cos${own ? ' owned' : ''}" data-deal="${c.id}" ${own ? 'disabled' : ''}>${cosPic(c)}<b>${c.name}</b><small>${KIND[c.kind]}</small><span class="cos-st">${own ? '가지고 있어요' : `<s>${fmt(c.price)}</s> <i class="gem"></i>${fmt(Meta.priceOf(c))}`}</span></button>`;
+    }).join('')}</div>
+    <button class="claim wide" id="toDress">모든 꾸미기 보기</button>
+    <h3>보석 모으는 법</h3>
+    <div class="ways"><span><b>출석</b>7일이면 340개</span><span><b>오늘의 미션</b>하루 최대 75개</span><span><b>레벨 업</b>5레벨마다 100개</span></div>`;
   syncGems();
   $('shop').hidden = false;
 }
@@ -148,6 +169,12 @@ function renderQuest() {
   syncGems();
 }
 
+function openQuest() {
+  renderQuest();
+  for (const id of ['shop', 'dress']) $(id).hidden = true;
+  $('quest').hidden = false;
+}
+
 // ---- collection ----
 let dexTab = 'fairy';
 const skillText = ['한 방이 아주 센 거대 딸기를 던져요.', '주변 적에게 레몬을 연달아 쏴요.', '맞은 곳 주변을 꽁꽁 얼려요.', '하늘에서 초코 메테오를 떨어뜨려요.'];
@@ -172,10 +199,6 @@ function renderDex() {
       const e = ENEMIES[k], seen = save.seenEnemy.includes(k);
       return `<div class="q-card foe${e.boss ? ' boss-c' : ''}${seen ? '' : ' unseen'}"><img src="${enemyPortrait(k)}" alt=""><b>${seen ? e.name : '???'}</b><p>${seen ? e.desc : '아직 만나지 못했어요.'}</p>${seen ? `<p class="tip">${e.tip}</p>` : ''}</div>`;
     }).join('')}</div>`;
-  } else {
-    body.innerHTML = save.scores.length
-      ? save.scores.map((s, i) => `<div class="q-card row rank r${i + 1}"><span class="q-ico"><b>${i + 1}</b></span><div class="q-t"><b>${fmt(s.score)}점</b><small>${DIFFS[s.diff].name} · 웨이브 ${s.wave} · ${s.date}</small></div></div>`).join('')
-      : '<div class="no-data"><b>아직 기록이 없어요</b><p>한 판을 끝내면 점수가 여기에 남아요.</p></div>';
   }
 }
 
@@ -191,7 +214,7 @@ export function wireMenus() {
   on('dressBtn', openDress);
   on('shopBtn', openShop);
   on('gemTop', openShop);
-  on('questBtn', () => (renderQuest(), ($('quest').hidden = false)));
+  on('questBtn', openQuest);
   on('dexBtn', () => (renderDex(), ($('dex').hidden = false)));
   on('oddsClose', () => ($('odds').hidden = true));
   document.querySelectorAll<HTMLElement>('[data-close]').forEach((x) => x.addEventListener('click', () => ((x.closest('.overlay, .up-panel') as HTMLElement).hidden = true)));
@@ -239,32 +262,17 @@ export function wireMenus() {
     if (bt.dataset.equip !== undefined) return equip('');
     const c = Meta.cosById(bt.dataset.cos!)!;
     if (save.owned.includes(c.id)) return equip(c.id);
-    if (save.gems < c.price) {
-      sfx.denied();
-      confirmBox('보석이 부족해요', `${c.name}에는 보석 <b>${fmt(c.price)}</b>개가 필요해요.<br><small>매일 미션과 출석으로도 모을 수 있어요.</small>`, '상점 가기', openShop);
-      return;
-    }
-    confirmBox(c.name, `보석 <b>${fmt(c.price)}</b>개로 구매할까요?<br><small>능력치에는 영향이 없는 꾸미기 아이템이에요.</small>`, '구매', () => {
-      save.gems -= c.price;
-      save.owned.push(c.id);
-      sfx.win();
-      equip(c.id);
-    });
+    buy(c, () => equip(c.id));
   });
-  $('packs').addEventListener('click', (ev) => {
-    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-pack]');
-    if (!btn) return;
-    const i = +btn.dataset.pack!, p = Meta.PACKS[i];
-    const g = i === 0 && save.firstBuy ? p.gems * 2 : p.gems;
-    confirmBox(`${p.name} 구매`, `보석 <b>${fmt(g)}</b>개 · ₩${fmt(p.krw)}<br><small>테스트 결제라 실제로 돈이 나가지 않아요.</small>`, '구매', () => {
-      save.gems += g;
-      if (i === 0) save.firstBuy = false;
-      save.spentKrw += p.krw;
-      Meta.store();
-      sfx.win();
-      openShop();
-      if (!$('dress').hidden) renderDress();
-    });
+  $('shopBody').addEventListener('click', (ev) => {
+    const bt = (ev.target as HTMLElement).closest('button');
+    if (!bt) return;
+    if (bt.id === 'freeBtn' && Meta.takeFree()) (sfx.card(2), openShop());
+    else if (bt.id === 'toDress') (($('shop').hidden = true), openDress());
+    else if (bt.dataset.deal) {
+      const c = Meta.cosById(bt.dataset.deal)!;
+      buy(c, () => (openShop(), confirmBox(`${c.name} 구매 완료`, '꾸미기에서 바로 입힐 수 있어요.', '꾸미러 가기', () => (($('shop').hidden = true), openDress()))));
+    }
   });
   $('cfNo').addEventListener('click', () => ($('confirm').hidden = true));
   $('cfYes').addEventListener('click', () => {

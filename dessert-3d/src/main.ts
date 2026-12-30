@@ -3,7 +3,7 @@ import '@fontsource/jua/latin-400.css';
 import './style.css';
 import * as THREE from 'three';
 import {
-  clearActors, dropMeteor, endMeteor, enemies, enemyPortrait, fxColor, lookOf, portrait, removeUnit, spawnUnit, units, updateActors,
+  clearActors, dropMeteor, endMeteor, enemies, enemyPortrait, fxColor, lookOf, bigPortrait, portrait, removeUnit, spawnUnit, units, updateActors,
 } from './actors';
 import { Battle, type BattleEvent, type UpgradeKind } from './battle';
 import { botThink } from './bot';
@@ -17,6 +17,7 @@ import { hostStart, net, openFriend, wireFriend } from './friend';
 import { readAtk } from './net';
 import { confirmBox, openOdds, pics, refreshPortraits, renderDiffs, seeFairy, setText2, syncGems, wireMenus } from './menus';
 import * as Meta from './meta';
+import { canInstall, finishRun, install, setShare, wireSocial } from './social';
 import { save } from './meta';
 import { setTune, sfx, syncAudio, unlockAudio, vibrate } from './sfx';
 import {
@@ -471,8 +472,9 @@ function endSolo(cleared: boolean) {
   running = false;
   const wasEndless = bt.endless;
   const gems = wasEndless
-    ? Math.round((bt.wave - settledWave) * 3 * DIFFS[diff].gem)
+    ? Math.round((bt.wave - settledWave) * 3 * DIFFS[diff].gem * Meta.event.mul)
     : Meta.gemsForRun(bt.wave, cleared, diff);
+  const xp = Math.round((wasEndless ? bt.wave - settledWave : bt.wave + (cleared ? 20 : 0)) * 6 * DIFFS[diff].gem);
   settledWave = bt.wave;
   save.gems += gems;
   if (!wasEndless) {
@@ -504,7 +506,8 @@ function endSolo(cleared: boolean) {
     $('overSub').textContent = `${DIFFS[diff].name} · ${cleared ? `${WAVES} 웨이브 전부 클리어` : `웨이브 ${bt.wave}까지 버텼어요`}`;
     $('overScore').innerHTML = `<b>${fmt(s)}</b><span>점</span>${best ? '<em>신기록!</em>' : ''}`;
     $('overHint').textContent = opened ? `${DIFFS[diff + 1].name} 난이도가 열렸어요!` : cleared ? '무한 모드에서 더 높은 점수를 노려 보세요' : tipFor(bt);
-    showOver(gems, cleared && !wasEndless);
+    finishRun('solo', xp, s, bt.wave, diff);
+    showOver(gems, cleared && !wasEndless, { title: `${DIFFS[diff].name} · 웨이브 ${bt.wave}`, big: fmt(s), unit: '점', line: cleared ? '진열장을 끝까지 지켰어요!' : '너는 어디까지 버틸 수 있어?' });
   });
 }
 /** One concrete suggestion based on how the run was played. */
@@ -566,16 +569,18 @@ function endVersus(won: boolean) {
     $('overSub').textContent = `${name} 상대로 ${Math.floor(secs / 60)}분 ${secs % 60}초 · 웨이브 ${bt.wave}`;
     $('overScore').innerHTML = `<b>${fmt(bt.sent)}</b><span>보냄</span><i></i><b>${fmt(bt.blocked)}</b><span>막음</span>`;
     $('overHint').textContent = forfeitWin ? '상대가 대결을 떠나서 승리했어요' : won ? `가장 큰 공격: ${bt.bigHit >= 10 ? '왕개미 대장' : `한 번에 ${bt.bigHit}마리`}` : versusTip(bt);
-    showOver(gems, false);
+    finishRun(mode === 'pvp' ? 'pvp' : 'vs', won ? 80 : 40);
+    showOver(gems, false, { title: won ? '대결 승리!' : '아쉬운 한 판', big: `웨이브 ${bt.wave}`, unit: '까지 버텼어요', line: `공격 ${bt.sent}마리를 보내고 ${bt.blocked}마리를 막았어요` });
   });
 }
-function showOver(gems: number, canEndless: boolean) {
+function showOver(gems: number, canEndless: boolean, card: { title: string; big: string; unit: string; line: string }) {
   const st = b!.stats, total = Math.max(1, st.dmg.reduce((a, x) => a + x, 0));
   const mvp = b!.units.reduce((m, u) => (u && (!m || u.dealt > m.dealt) ? u : m), null);
   $('overMvp').innerHTML = `${mvp ? `<figure><img src="${portrait(mvp.fam, lookOf(mvp.fam), mvp.grade)}" alt=""><figcaption>오늘의 MVP<b>${GRADES[mvp.grade].name} ${FAMS[mvp.fam].name}</b></figcaption></figure>` : ''}
     <div class="share">${FAMS.map((f, i) => `<div><span>${f.name}</span><i><u style="width:${(st.dmg[i] / Math.max(...st.dmg, 1)) * 100}%;background:${hex(f.color)}"></u></i><b>${Math.round((st.dmg[i] / total) * 100)}%</b></div>`).join('')}</div>`;
   const rows: [string, string][] = [['처치', fmt(st.kills)], ['보스', fmt(st.bosses)], ['합성', fmt(st.merges)]];
   $('overStats').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  setShare({ ...card, fam: mvp?.fam ?? 0, grade: mvp?.grade ?? 1 });
   $('overGems').textContent = `+${gems}`;
   $('endless').hidden = !canEndless;
   $('again').textContent = mode === 'pvp' ? (net.me.host ? '다시 대결' : '대기실로') : '다시 하기';
@@ -727,6 +732,7 @@ function openOptions(inGame: boolean) {
   const row = (k: 'bgm' | 'sfx' | 'vib' | 'shake', name: string) => `<button role="switch" aria-checked="${save[k]}" data-opt="${k}"><span>${name}</span><i></i></button>`;
   $('opts').innerHTML = `${row('bgm', '배경 음악')}${row('sfx', '효과음')}${row('vib', '진동')}${row('shake', '화면 흔들림')}
     <div class="seg"><span>그래픽</span>${([['auto', '자동'], ['high', '높음'], ['low', '낮음']] as const).map(([k, n]) => `<button class="${save.quality === k ? 'on' : ''}" data-q="${k}">${n}</button>`).join('')}</div>`;
+  if (!inGame) $('opts').insertAdjacentHTML('beforeend', `${canInstall() ? '<button data-act="install"><span>홈 화면에 추가</span></button>' : ''}<button data-act="terms"><span>이용 안내와 개인정보</span></button>`);
   const cards = inGame && b ? Object.entries(b.cards) : [];
   $('myCards').innerHTML = cards.length ? `<small>모은 레시피</small>${cards.map(([id, n]) => `<span class="t${cardById(id).tier}" title="${cardById(id).desc}">${icon(cardById(id).icon)}${cardById(id).name}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}` : '';
   if (!inGame) $('pauseTitle').textContent = '설정';
@@ -797,6 +803,7 @@ function buildHud() {
   $('opts').addEventListener('click', (ev) => {
     const bt = (ev.target as HTMLElement).closest<HTMLElement>('button');
     if (!bt) return;
+    if (bt.dataset.act) return bt.dataset.act === 'install' ? install() : void (location.href = './terms/');
     if (bt.dataset.q) {
       save.quality = bt.dataset.q as typeof save.quality;
       setQuality(save.quality);
@@ -1280,6 +1287,7 @@ async function boot() {
   buildHud();
   setTheme(save.theme);
   wireMenus();
+  wireSocial();
   showScene('lobby', true);
   wireFriend((seed) => newGame('pvp', seed));
   $('startBtn').addEventListener('click', () => (unlockAudio(), newGame('solo')));
@@ -1295,6 +1303,7 @@ async function boot() {
     __net: net,
     __scene: scene,
     __portrait: portrait,
+    __big: bigPortrait,
     __enemy: enemyPortrait,
     __slot: (i: number) => {
       const sp = screenOf(slotW(i).setY(0.1)), r = canvas.getBoundingClientRect();
@@ -1302,5 +1311,9 @@ async function boot() {
     },
   });
   requestAnimationFrame(frame);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $('splash').classList.add('go');
+    setTimeout(() => $('splash').remove(), 500);
+  }));
 }
 boot();

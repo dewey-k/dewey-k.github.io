@@ -9,6 +9,8 @@
 // (state travels as presence), and Supabase Realtime on the public site (presence for
 // who is here, broadcasts for the state).
 
+import { SB_KEY, SB_URL } from './config';
+
 export type Phase = 'lobby' | 'play' | 'over';
 
 export interface PeerState {
@@ -82,11 +84,6 @@ function parse(p: Readonly<Record<string, unknown>>): PeerState | null {
 
 export type NetStatus = 'connecting' | 'unavailable' | 'ready';
 export type NetKind = 'claude' | 'supabase';
-
-// Public (browser) credentials of the game's own Supabase project. Only Realtime
-// presence is used: no tables, no auth, nothing stored.
-const SB_URL = 'https://wiseszamoeumcbfujzfe.supabase.co';
-const SB_KEY = 'sb_publishable_s41yM441QYFETWtZ9W0iOg_sF6_wj3b';
 
 /** Supabase Realtime presence wrapped in the same shape as the artifact room. */
 async function supabaseNs(): Promise<RoomNs> {

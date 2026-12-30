@@ -442,7 +442,7 @@ declare a public.admins := public._admin(); begin return jsonb_build_object('des
 create function public.adm_config_set(p_app text, p_key text, p_value jsonb) returns void language plpgsql security definer set search_path = '' as $$
 declare a public.admins := public._admin('owner');
 begin
-  if (p_app, p_key) not in (('dessert','maintenance'),('dessert','boost'),('simsim','ads'),('simsim','featured')) or length(p_value::text) > 2000 then perform public._fail('bad_input'); end if;
+  if (p_app, p_key) not in (('dessert','maintenance'),('dessert','boost'),('dessert','prize'),('simsim','ads'),('simsim','featured')) or length(p_value::text) > 2000 then perform public._fail('bad_input'); end if;
   insert into public.settings values (p_app, p_key, p_value) on conflict (app, key) do update set value = excluded.value, updated_at = now();
   perform public._log(a, 'config_set', jsonb_build_object('app', p_app, 'key', p_key, 'value', p_value));
 end $$;

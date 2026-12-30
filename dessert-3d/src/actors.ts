@@ -479,6 +479,20 @@ export const portrait = (fam: number, lk: Look = { skin: null, hat: null }, grad
     const y = [0.46, 0.6, 0.6, 0.64, 0.74][grade] + (lk.hat && grade < 2 ? 0.14 : 0) + (lk.hat ? 0.08 : 0);
     return { obj: m.g, y, dist: [2.7, 3.2, 4.4, 4.5, 4.9][grade] + (lk.hat ? [1, 0.8, 0.2, 0.2, 0.2][grade] : 0) };
   });
+/** The same picture at share-card size. */
+export function bigPortrait(fam: number, lk: Look, grade: number) {
+  const { r } = openStudio(), k = `f${fam}|${lk.skin ?? ''}|${lk.hat ?? ''}|${grade}`, small = cache.get(k);
+  const had = cache.get(`big|${k}`);
+  if (had) return had;
+  cache.delete(k);
+  r.setSize(640, 640);
+  const url = portrait(fam, lk, grade);
+  r.setSize(256, 256);
+  if (small) cache.set(k, small);
+  else cache.delete(k);
+  cache.set(`big|${k}`, url);
+  return url;
+}
 export const enemyPortrait = (kind: EnemyKind) =>
   shoot(`e${kind}`, () => {
     const { model } = enemyToy(kind, toyMat);

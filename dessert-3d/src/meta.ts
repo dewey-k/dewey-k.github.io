@@ -1,5 +1,5 @@
-// Persistent profile: gems (paid currency) buy cosmetics only. Power upgrades are bought in-run with sugar.
-// The web prototype uses TEST purchases only: no real payment is ever taken.
+// Persistent profile: gems buy cosmetics only. Power upgrades are bought in-run with sugar.
+// Gems are earned by playing or sent by the operator; nothing is sold for money here.
 
 import { DIFFS, ENEMIES, FAMS, GRADES, WAVES } from './data';
 
@@ -53,8 +53,13 @@ export interface Save {
   wins: number;
   vsWins: number;
   vsLosses: number;
-  firstBuy: boolean;
-  spentKrw: number;
+  xp: number;
+  lvPaid: number; // level rewards given up to this level
+  gotMail: number[]; // mails already added on this device
+  gotCoupon: string[];
+  freeGem: string; // day the free shop gift was taken
+  seenNotice: number; // newest notice read
+  pending: { score: number; wave: number; diff: number; date: string } | null; // best run not on the ranking yet
   owned: string[];
   hat: (string | null)[]; // per family
   skin: (string | null)[]; // per family
@@ -78,7 +83,8 @@ export interface Save {
 const KEY = 'dessert3d.save.v2';
 const zero = (): Record<Stat, number> => ({ kill: 0, merge: 0, summon: 0, boss: 0, party: 0, topping: 0, vs: 0, wave: 0, card: 0, run: 0, mythic: 0 });
 const fresh = (): Save => ({
-  gems: 300, best: 0, bests: [0, 0, 0], cleared: [false, false, false], diff: 0, runs: 0, wins: 0, vsWins: 0, vsLosses: 0, firstBuy: true, spentKrw: 0,
+  gems: 300, best: 0, bests: [0, 0, 0], cleared: [false, false, false], diff: 0, runs: 0, wins: 0, vsWins: 0, vsLosses: 0,
+  xp: 0, lvPaid: 1, gotMail: [], gotCoupon: [], freeGem: '', seenNotice: 0, pending: null,
   owned: [], hat: [null, null, null, null], skin: [null, null, null, null], fx: null, theme: null,
   scores: [], totals: zero(), seenFairy: [], seenEnemy: [], claimed: [], day: { date: '', prog: {}, claimed: [] }, attend: { last: '', n: 0 },
   tutorial: false, bgm: true, sfx: true, vib: true, shake: true, quality: 'auto',
@@ -96,6 +102,11 @@ function load(): Save {
         out.tutorial = out.runs + out.vsWins + out.vsLosses > 0;
         if (localStorage.getItem('dessert.muted') === '1') out.sfx = out.bgm = false;
       }
+      if (typeof s.xp !== 'number') {
+        // people who played before levels existed start where their games put them
+        out.xp = out.runs * 90 + out.vsWins * 80 + out.vsLosses * 40;
+        out.lvPaid = level(out.xp).lv;
+      }
       return out;
     }
   } catch {
@@ -104,7 +115,22 @@ function load(): Save {
   return fresh();
 }
 export const save = load();
+let frozen = false;
+let onStore = () => {};
+export const whenStored = (fn: () => void) => (onStore = fn);
+/** Swap the whole save (moving to this device, or erasing). The page reloads right after. */
+export function replace(s: object | null) {
+  frozen = true;
+  try {
+    if (s) localStorage.setItem(KEY, JSON.stringify(s));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* private mode */
+  }
+}
 export function store() {
+  if (frozen) return;
+  onStore();
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
@@ -112,9 +138,37 @@ export function store() {
   }
 }
 
+// ---- baker level: every game adds experience; each level pays gems ----
+export function level(xp = save.xp) {
+  let lv = 1, left = xp, need = 100;
+  while (left >= need && lv < 200) {
+    left -= need;
+    lv++;
+    need = 100 + 40 * (lv - 1);
+  }
+  return { lv, left, need };
+}
+const TITLES: [number, string][] = [[50, '디저트의 신'], [35, '전설의 파티시에'], [20, '왕실 파티시에'], [10, '디저트 장인'], [5, '동네 빵집 사장'], [1, '견습 제빵사']];
+export const titleOf = (lv: number) => TITLES.find(([n]) => lv >= n)![1];
+export const levelGems = (lv: number) => (lv % 5 ? 20 : 100);
+/** Adds experience and pays for every level reached. */
+export function addXp(n: number) {
+  save.xp += Math.round(n);
+  const { lv } = level();
+  let gems = 0;
+  for (let l = save.lvPaid + 1; l <= lv; l++) gems += levelGems(l);
+  const up = lv > save.lvPaid;
+  save.lvPaid = Math.max(save.lvPaid, lv);
+  save.gems += gems;
+  return { up, lv, gems };
+}
+
+/** Live event from the server: gems from finished games are multiplied. */
+export const event = { mul: 1, name: '' };
+
 /** Small gem trickle so non-payers can earn a cosmetic now and then. */
-export const gemsForRun = (wave: number, won: boolean, diff: number) => Math.round((Math.min(wave, 60) + (won ? 50 : 0)) * DIFFS[diff].gem);
-export const gemsForVersus = (won: boolean) => (won ? 25 : 5);
+export const gemsForRun = (wave: number, won: boolean, diff: number) => Math.round((Math.min(wave, 60) + (won ? 50 : 0)) * DIFFS[diff].gem * event.mul);
+export const gemsForVersus = (won: boolean) => Math.round((won ? 25 : 5) * event.mul);
 /** Each difficulty opens once the one before it is cleared. */
 export const unlocked = (d: number) => d === 0 || save.cleared[d - 1];
 
@@ -224,17 +278,20 @@ export const bestText = () => {
   return w > WAVES ? `무한 ${w}` : save.cleared.some(Boolean) ? '전체 클리어' : w ? `WAVE ${w}` : '첫 도전!';
 };
 
-export interface Pack {
-  krw: number;
-  gems: number;
-  name: string;
-  tag?: string;
+// ---- shop: a free gift and two discounts, new every day ----
+export const FREE_GEMS = 20;
+export function takeFree() {
+  if (save.freeGem === today()) return 0;
+  save.freeGem = today();
+  save.gems += FREE_GEMS;
+  store();
+  return FREE_GEMS;
 }
-export const PACKS: Pack[] = [
-  { krw: 1200, gems: 100, name: '보석 한 줌', tag: '첫 구매 2배' },
-  { krw: 5900, gems: 550, name: '보석 주머니' },
-  { krw: 12000, gems: 1200, name: '보석 상자', tag: '인기' },
-  { krw: 33000, gems: 3500, name: '보석 바구니' },
-  { krw: 59000, gems: 6500, name: '보석 진열장' },
-  { krw: 99000, gems: 12000, name: '보석 금고', tag: '최고 효율' },
-];
+const DEAL = 0.7;
+export function deals(): Cos[] {
+  let h = 7;
+  for (const c of today()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const a = h % COSMETICS.length;
+  return [COSMETICS[a], COSMETICS[(a + 1 + ((h >>> 8) % (COSMETICS.length - 1))) % COSMETICS.length]];
+}
+export const priceOf = (c: Cos) => (deals().includes(c) ? Math.round((c.price * DEAL) / 10) * 10 : c.price);

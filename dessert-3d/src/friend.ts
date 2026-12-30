@@ -3,6 +3,7 @@ import { enemyPortrait } from './actors';
 import { $ } from './dom';
 import { pics } from './menus';
 import { FriendNet, cleanCode, makeCode } from './net';
+import { account } from './server';
 import { sfx, unlockAudio } from './sfx';
 
 export const net = new FriendNet();
@@ -45,7 +46,7 @@ function render() {
           <div class="f-card"><b>코드로 입장</b><input id="fCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="방 코드 4자리" /><button class="cta ghost" id="fJoin">입장</button></div>
         </div>
         <p class="f-err" id="fErr" role="alert"></p>`;
-      ($('fNick') as HTMLInputElement).value = nick;
+      ($('fNick') as HTMLInputElement).value = nick || account?.nick || '';
     } else {
       body.innerHTML = `
         <div class="f-code"><span>방 코드</span><b id="fCodeShow"></b><button class="f-copy" id="fCopy">복사</button></div>
