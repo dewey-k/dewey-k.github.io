@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Builder, INK, V, sph } from './toon';
 
-interface Pal { base: number; main: number; dark: number; dot: number; rim: number; leaf: number; extra: number }
+interface Pal { base: number; main: number; dark: number; dot: number; rim: number; leaf: number; extra: number; gold?: boolean }
 const PALS: Pal[] = [
   { base: 0xffd3d8, main: 0xff6f86, dark: 0xe9506b, dot: 0xffe9a8, rim: 0xfffaf2, leaf: 0x7fcf7a, extra: 0xffffff },
   { base: 0xfff0ad, main: 0xffd53e, dark: 0xf5b92a, dot: 0xfff6cf, rim: 0xfffbe6, leaf: 0x8fd672, extra: 0xffffff },
@@ -13,13 +13,14 @@ const PALS: Pal[] = [
 ];
 export const SKINS: Record<string, [number, Partial<Pal>]> = {
   snow: [0, { base: 0xffffff, main: 0xfff6f4, dark: 0xf7cdd4, dot: 0xff7f95, rim: 0xffd9df }],
-  goldberry: [0, { base: 0xfff0c0, main: 0xffcf3f, dark: 0xf0ae22, dot: 0xffffff, rim: 0xffe48a, leaf: 0xff9d5c }],
+  // Gold skins keep each family's own colour, richer than usual, and wear the gold as trim: the board must read at a glance.
+  goldberry: [0, { base: 0xffc2cc, main: 0xe8304f, dark: 0xc21f3d, dot: 0xffd65c, rim: 0xffc93a, leaf: 0xffc93a, gold: true }],
   lime: [1, { base: 0xe9f8c0, main: 0xa8e05f, dark: 0x86c846, dot: 0xf3ffd8, rim: 0xf9ffe9 }],
-  goldlemon: [1, { base: 0xfff0c0, main: 0xffc22e, dark: 0xf0a01c, rim: 0xffe9a0, leaf: 0xff9d5c }],
+  goldlemon: [1, { base: 0xfffbc4, main: 0xffee4a, dark: 0xf2a81d, dot: 0xfff6cf, rim: 0xffb52e, leaf: 0x5fc04a, gold: true }],
   soda: [2, { base: 0xdfe9ff, main: 0xa6c5ff, dark: 0x7fa6f2, dot: 0x7a62d8, rim: 0xcfdfff }],
-  goldmint: [2, { base: 0xfff3cc, main: 0xffd95e, dark: 0xf0b93a, dot: 0xffffff, rim: 0xffeba6 }],
-  matcha: [3, { base: 0xe9f1cf, main: 0x9dc272, dark: 0x7ba452, rim: 0xb9d695 }],
-  goldcake: [3, { base: 0xffefc4, main: 0xffc83a, dark: 0xeaa524, rim: 0xffe08a }],
+  goldmint: [2, { base: 0xbdf3e2, main: 0x2fc4a0, dark: 0x1fa083, dot: 0xffd65c, rim: 0xffc93a, leaf: 0xffc93a, extra: 0xe09a1e, gold: true }],
+  matcha: [3, { base: 0xf0dcb4, main: 0x7fa548, dark: 0x628537, rim: 0xb9d695, extra: 0xdfeab8 }],
+  goldcake: [3, { base: 0xe6bf9a, main: 0x5b2f20, dark: 0x452116, rim: 0xffc93a, leaf: 0xffc93a, extra: 0xffd65c, gold: true }],
 };
 
 const PROFILE = new THREE.SplineCurve(
@@ -232,6 +233,15 @@ function capeGeo() {
   return g;
 }
 const cape = capeGeo();
+function starShape(R: number, r: number, depth: number) {
+  const sh = new THREE.Shape();
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 2 + (k * Math.PI) / 5, q = k % 2 ? r : R;
+    if (k) sh.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    else sh.moveTo(Math.cos(a) * q, Math.sin(a) * q);
+  }
+  return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.015, bevelSegments: 2 }).center();
+}
 const CLOTH = [0, 0x7cc4ff, 0xb48cff, 0xff6b6b, 0xff8fd8];
 
 function build(fam: number, grade: number, skin: string | null, hat: boolean) {
@@ -240,6 +250,8 @@ function build(fam: number, grade: number, skin: string | null, hat: boolean) {
   b.add(bodyGeo, p.base, V(0, 0, 0));
   face(b, fam);
   limbs(b, p.base, grade >= 2);
+  // a gold star brooch on the side of the head marks the premium skins at every grade
+  if (p.gold) b.add(starShape(0.13, 0.065, 0.05), 0xffc93a, V(-0.36, grade ? 0.74 : 0.66, grade ? 0.24 : 0.2), V(-0.35, -0.75, 0.2));
   if (grade === 0) {
     if (!hat) LOOKS[fam].baby(b, p);
     return b.build();
@@ -291,12 +303,4 @@ export const cloudGeo = (() => {
     b.add(sph(r, 20, 14), 0xffffff, V(x, y, z), V(0, 0, 0), V(1, 0.72, 1));
   return b.build();
 })();
-export const starGeo = (() => {
-  const sh = new THREE.Shape();
-  for (let k = 0; k < 10; k++) {
-    const a = Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 0.05 : 0.1;
-    if (k) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  return new THREE.ExtrudeGeometry(sh, { depth: 0.035, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.015, bevelSegments: 2 }).center();
-})();
+export const starGeo = starShape(0.1, 0.05, 0.035);
