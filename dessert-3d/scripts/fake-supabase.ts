@@ -10,7 +10,7 @@ export async function fakeDb() {
     create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;`);
-  await db.exec(readFileSync(new URL('../supabase/001_ops.sql', import.meta.url), 'utf8'));
+  for (const f of ['001_ops.sql', '002_rooms.sql']) await db.exec(readFileSync(new URL('../supabase/' + f, import.meta.url), 'utf8'));
   await db.query(`insert into auth.users values ($1,'owner@test',now()),($2,'staff@test',now()),($3,'who@test',now())`, [OWNER, STAFF, STRANGER]);
   await db.query(`insert into public.admins (user_id, role, name) values ($1,'owner','대표')`, [OWNER]);
   /** Call a function the way the public API does: as `anon`, or as a signed-in user. */
@@ -19,7 +19,7 @@ export async function fakeDb() {
       await tx.query(`select set_config('request.jwt.claims', $1, true), set_config('request.headers', $2, true)`, [user ? JSON.stringify({ sub: user, aal: opt.aal ?? 'aal1' }) : '', JSON.stringify({ 'cf-connecting-ip': opt.ip ?? '1.1.1.1' })]);
       await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
       const k = Object.keys(args);
-      const r = await tx.query<{ r: any }>(`select public.${fn}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as r`, k.map((x) => (args[x] !== null && typeof args[x] === 'object' ? JSON.stringify(args[x]) : args[x])));
+      const r = await tx.query<{ r: any }>(`select public.${fn}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as r`, k.map((x) => (/^(omok|sh)_/.test(fn) && Array.isArray(args[x]) ? `{${args[x]}}` : args[x] !== null && typeof args[x] === 'object' ? JSON.stringify(args[x]) : args[x])));
       return r.rows[0]?.r;
     });
   return { db, rpc };
